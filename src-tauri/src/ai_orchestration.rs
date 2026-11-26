@@ -735,7 +735,7 @@ fn context_lock_unavailable_error() -> llm_config::GenerateAiError {
 fn story_recovery_required_error() -> llm_config::GenerateAiError {
     llm_config::GenerateAiError::new(
         llm_config::GenerateAiErrorCode::StoryRecoveryRequired,
-        "作品有未完成的保存，请重新打开作品完成恢复后再试。本次 AI 请求未发送。",
+        "项目有未完成的保存，请重新打开项目完成恢复后再试。本次 AI 请求未发送。",
     )
 }
 
@@ -841,7 +841,7 @@ fn freeze_chain_round_blocking(
 fn chain_library_unavailable_error() -> llm_config::GenerateAiError {
     llm_config::GenerateAiError::new(
         llm_config::GenerateAiErrorCode::Service,
-        "链路库暂时不可用，本次请求未发送；请到制作模块检查链路后重试。",
+        "预设库暂时不可用，本次请求未发送；请到提示词引擎检查预设后重试。",
     )
 }
 
@@ -1100,7 +1100,7 @@ mod tests {
         );
         assert_eq!(
             error.message,
-            "作品有未完成的保存，请重新打开作品完成恢复后再试。本次 AI 请求未发送。"
+            "项目有未完成的保存，请重新打开项目完成恢复后再试。本次 AI 请求未发送。"
         );
     }
 
@@ -2164,7 +2164,7 @@ mod tests {
         assert_eq!(mapped.code, GenerateAiErrorCode::Service);
         assert_eq!(
             mapped.message,
-            "链路库暂时不可用，本次请求未发送；请到制作模块检查链路后重试。"
+            "预设库暂时不可用，本次请求未发送；请到提示词引擎检查预设后重试。"
         );
     }
 }

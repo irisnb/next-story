@@ -44,8 +44,8 @@ import { mountTrialRecords } from "./making-trial-records.ts";
  * 职责与边界：
  * - 三态分离的落点：状态条只读链路库 active 指针（下一轮用什么）；导图标题反映
  *   浏览对象（正在看什么）；制作对话标题反映制作对象（正在制作什么）——浏览
- *   链路不切换制作对象，仅「开始新制作」与详情操作转接这类显式动作切换。
- * - 内容区双标签「导图｜制作对话」：切换只改 data-making-view 属性，不重建 DOM
+ *   预设不切换调整对象，仅「开始新会话」与详情操作转接这类显式动作切换。
+ * - 内容区双标签「导图｜调整对话」：切换只改 data-making-view 属性，不重建 DOM
  *   （保留未发送输入与浏览位置）；标签宽窄常驻，状态条常驻在标签之上。
  * - 统一详情：单一详情状态（来源＋模式）驱动两种呈现——快捷小窗（唯一挂载位，
  *   在图区内、卡区右侧邻接、垂直以图区为基准居中）与全页详情（占满导图视图）。
@@ -95,7 +95,7 @@ export interface MakingController {
   readonly conversation: MakingConversationController;
   /** 试问控制器（车道 F2b：发起流、运行状态与授权呈现；供测试与后续车道使用）。 */
   readonly trial: { launch: (request: MakingTrialLaunchRequest) => void };
-  /** 内容区标签切换（「导图｜制作对话」）；切换只改属性，不重建 DOM。 */
+  /** 内容区标签切换（「导图｜调整对话」）；切换只改属性，不重建 DOM。 */
   setActiveView(view: "map" | "chat"): void;
 }
 
@@ -198,7 +198,7 @@ export function setupMaking(dom: MakingDom, services: MakingServices = {}): Maki
     status.className = "making-chain-row-status";
     if (row.hasNewerDraft) status.classList.add("is-draft");
     status.textContent = [row.chainId === viewChainId ? "正在查看" : null,
-      row.chainId === makingChainId ? "正在制作" : null,
+      row.chainId === makingChainId ? "正在调整" : null,
       row.isActiveChain ? `已启用 · 第${row.activeVersionIndex}版` : "未启用",
       row.hasNewerDraft ? `有第${row.newerDraftIndex}版草稿` : null].filter(Boolean).join(" · ");
     button.append(name, status);
@@ -212,7 +212,7 @@ export function setupMaking(dom: MakingDom, services: MakingServices = {}): Maki
     if (chain === null) {
       dom.inspectorContent.classList.add("hidden");
       dom.inspectorEmpty.classList.remove("hidden");
-      dom.inspectorEmpty.replaceChildren(emptyLine("从左侧选择一条链路，查看它的组装结构。"));
+      dom.inspectorEmpty.replaceChildren(emptyLine("从左侧选择一个预设，查看它的组装结构。"));
       resetDetail();
       return;
     }
@@ -220,7 +220,7 @@ export function setupMaking(dom: MakingDom, services: MakingServices = {}): Maki
       dom.inspectorContent.classList.add("hidden");
       dom.inspectorEmpty.classList.remove("hidden");
       dom.inspectorEmpty.replaceChildren(emptyLine(
-        `「${chain.name}」还没有版本。在制作对话里口述要求，助手起草后由你确认保存。`,
+        `「${chain.name}」还没有版本。在调整对话里口述要求，助手起草后由你确认保存。`,
       ));
       resetDetail();
       return;
@@ -241,8 +241,8 @@ export function setupMaking(dom: MakingDom, services: MakingServices = {}): Maki
     dom.inspectorState.classList.toggle("is-draft", !view.isActiveVersion);
     const usingLabel = dom.inspectorContent.querySelector<HTMLElement>(".making-version-using");
     if (usingLabel) usingLabel.textContent = library?.active
-      ? `正在使用：${buildMakingStatusView(library, null).label.replace(/^当前链路：/, "")}`
-      : "正在使用：未启用链路，使用日常陪想";
+      ? `正在使用：${buildMakingStatusView(library, null).label.replace(/^当前预设：/, "")}`
+      : "正在使用：未启用预设，使用日常陪想";
     renderVersionOptions(view);
     // 主按钮三态（B 定稿）：位置与样式恒定，身份随查看对象变化
     // （启用／回退／停用合一，不存在「无入口」状态）。
@@ -596,7 +596,7 @@ export function setupMaking(dom: MakingDom, services: MakingServices = {}): Maki
 
   /**
    * 详情操作转制作对话：复用既有会话通道（制作对象显式切换＋无会话时开新会话＋
-   * 预填输入），切换到「制作对话」标签并聚焦输入；不发明新的编辑通道。
+   * 预填输入），切换到「调整对话」标签并聚焦输入；不发明新的编辑通道。
    */
   function transferToConversation(action: MakingDetailActionView): void {
     if (viewChainId === null) return;
@@ -784,9 +784,9 @@ export function setupMaking(dom: MakingDom, services: MakingServices = {}): Maki
     void (async () => {
       // 删链路不可恢复：应用内确认窗危险变体（in-app-confirmation），文案逐字保留。
       if (!await confirmAction({
-        title: `删除链路「${chain.name}」？`,
+        title: `删除预设「${chain.name}」？`,
         body: describeChainDeletion(chain),
-        confirmLabel: "删除链路",
+        confirmLabel: "删除预设",
         danger: true,
       })) return;
       const deletedChainId = chain.id;
@@ -799,13 +799,13 @@ export function setupMaking(dom: MakingDom, services: MakingServices = {}): Maki
     })();
   });
 
-  // 制作对话：「开始新制作」是制作对象的显式切换动作（浏览链路不会触发），
+  // 调整对话：「开始新会话」是调整对象的显式切换动作（浏览预设不会触发），
   // 并立即为当前对象开启一个新的制作会话（标题在首条消息后派生）。
   // 空库（没有任何链路）时允许「直接口述」：以未绑定会话开始，保存草稿时才建立链路。
   dom.conversationStartBtn.addEventListener("click", () => {
     const emptyLibrary = library !== null && library.chains.length === 0;
     if (viewChainId === null && !emptyLibrary) {
-      opError = "先在链路库选择或新建一条链路，再开始制作。";
+      opError = "先在预设库选择或新建一个预设，再开始调整。";
       renderStatus();
       return;
     }
@@ -855,7 +855,7 @@ export function setupMaking(dom: MakingDom, services: MakingServices = {}): Maki
     renderDetail();
   });
 
-  // 内容区标签切换「导图｜制作对话」：只改 data 属性，不重建 DOM（保留未发送输入）；
+  // 内容区标签切换「导图｜调整对话」：只改 data 属性，不重建 DOM（保留未发送输入）；
   // 显式记录并恢复两侧滚动位置（display 切换在部分平台会重置 scrollTop）。
   function setActiveView(view: "map" | "chat"): void {
     const inspectorScroll = dom.inspector.scrollTop;

@@ -209,12 +209,12 @@ export function setupMakingTrial(services: MakingTrialServices = {}): { launch: 
       try {
         library = await chainLibraryLoad(call);
       } catch (error) {
-        showGuard(`读取链路库失败：${errorMessage(error)}`);
+        showGuard(`读取预设库失败：${errorMessage(error)}`);
         return;
       }
       const chain = library.chains.find((candidate) => candidate.id === request.chainId) ?? null;
       if (chain === null) {
-        showGuard("这条链路已不存在，无法试问；请刷新链路库后再试。");
+        showGuard("这个预设已不存在，无法试问；请刷新预设库后再试。");
         return;
       }
       const version = findSavedVersionForDrafts(chain, request.drafts);
@@ -247,7 +247,7 @@ export function setupMakingTrial(services: MakingTrialServices = {}): { launch: 
       clearGuard();
       dom.panel.classList.remove("hidden");
       dom.meta.textContent =
-        `所试版本：「${chain.name}」·第${version.index}版（带卡试问）｜试用作品：${resolved.workTitle}`;
+        `所试版本：「${chain.name}」·第${version.index}版（带卡试问）｜试用项目：${resolved.workTitle}`;
       fillFocusOptions(documents, work.defaultFocusDocumentId(documents));
       dom.questionInput.value = "";
       updateStartState();
@@ -319,7 +319,7 @@ export function setupMakingTrial(services: MakingTrialServices = {}): { launch: 
     dom.panel.classList.remove("hidden");
     dom.runMeta.textContent =
       `所试：「${newSession.chainName}」·第${newSession.versionIndex}版｜` +
-      `试用作品：${newSession.workTitle}｜关注文档：${focusLabel}`;
+      `试用项目：${newSession.workTitle}｜关注文档：${focusLabel}`;
     dom.runSection.classList.remove("hidden");
     renderRuns();
     void sendRun(newSession, newRun(newSession.question, true));
@@ -590,7 +590,7 @@ export function createDefaultTrialWorkSource(call?: InvokeFn): MakingTrialWorkSo
       if (title.length === 0) {
         return {
           status: "unavailable",
-          reason: "还没有打开的作品。试问要以一个真实作品为试用环境，请先打开或新建一个作品。",
+          reason: "还没有打开的项目。试问要以一个真实项目为试用环境，请先打开或新建一个项目。",
         };
       }
       try {
@@ -604,7 +604,7 @@ export function createDefaultTrialWorkSource(call?: InvokeFn): MakingTrialWorkSo
       }
       return {
         status: "unavailable",
-        reason: "暂时无法确定当前打开的作品，请稍后再试，或重新打开这个作品后再试问。",
+        reason: "暂时无法确定当前打开的项目，请稍后再试，或重新打开这个项目后再试问。",
       };
     },
     async listDocuments(workPath) {

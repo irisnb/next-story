@@ -98,7 +98,7 @@
         <nav class="editor-tabs" aria-label="模块导航">
           <button id="tab-writing" class="tab-btn active" type="button">写作</button>
           <button id="tab-files" class="tab-btn" type="button">文档管理</button>
-          <button id="tab-making" class="tab-btn" type="button">制作</button>
+          <button id="tab-making" class="tab-btn" type="button">提示词引擎</button>
           <button id="tab-settings" class="tab-btn" type="button">设置</button>
         </nav>
         <div class="editor-actions">
@@ -621,14 +621,14 @@
         </div>
       </section>
 
-      <!-- 制作模块（add-chain-mindmap-v0）：状态条常驻＋内容区双标签「导图｜制作对话」＋
+      <!-- 提示词引擎（原制作模块）（add-chain-mindmap-v0）：状态条常驻＋内容区双标签「导图｜调整对话」＋
            链路库左栏。导图按 v10 定稿：三区同构（自定义要求／固定底座／每轮动态）＋
            箭头汇入组装＋输出象征块；姿态／背景／方式插槽不出现占位；无拖拽／步骤编号／
            卡片间执行箭头；一切加／改／删经制作对话。 -->
-      <section id="module-making" class="module-view hidden" aria-label="制作模块">
+      <section id="module-making" class="module-view hidden" aria-label="提示词引擎">
         <div class="making-intro">
           定制 AI 回应的方向与说话方式。浏览、保存和启用是独立的操作。
-          <details><summary>了解更多</summary><p>链路对所有项目共用。保存产生一个版本，启用后从下一轮开始使用；正在生成的回应保留发起时的版本。制作对话与写作页讨论相互独立。</p></details>
+          <details><summary>了解更多</summary><p>预设对所有项目共用。保存产生一个版本，启用后从下一轮开始使用；正在生成的回应保留发起时的版本。调整对话与写作页讨论相互独立。</p></details>
         </div>
         <!-- 顶部当前链路状态条：只反映全局当前链路（链路库 active），不随浏览变化 -->
         <div id="making-status-bar" class="making-status-bar" role="status" aria-live="polite">
@@ -640,33 +640,33 @@
             </span>
             <span class="making-status-timing">从下一轮开始使用；正在生成的回复沿用发起时的版本</span>
           </div>
-          <div id="making-status-idle" class="making-status-idle hidden">当前未启用链路，使用日常陪想</div>
+          <div id="making-status-idle" class="making-status-idle hidden">当前未启用预设，使用日常陪想</div>
           <div id="making-status-error" class="making-status-error hidden" role="alert"></div>
         </div>
 
         <!-- 中等宽度：链路库收拢为按钮入口（默认与宽窗口下不显示，显隐由 CSS 控制） -->
         <div id="making-collapsed-bar" class="making-collapsed-bar">
-          <button id="making-library-toggle" class="making-library-toggle" type="button" aria-expanded="false" aria-controls="making-chain-library">链路库</button>
+          <button id="making-library-toggle" class="making-library-toggle" type="button" aria-expanded="false" aria-controls="making-chain-library">预设库</button>
         </div>
 
-        <!-- 内容区双标签「导图｜制作对话」：宽窄常驻；切换只改 data-making-view 属性，
+        <!-- 内容区双标签「导图｜调整对话」：宽窄常驻；切换只改 data-making-view 属性，
              不重建 DOM（保留未发送输入与浏览位置）；状态条常驻在标签之上 -->
-        <div id="making-view-switch" class="making-view-switch" role="tablist" aria-label="制作页视图切换">
+        <div id="making-view-switch" class="making-view-switch" role="tablist" aria-label="提示词引擎页视图切换">
           <button id="making-view-map-btn" class="making-view-switch-btn active" type="button" role="tab" aria-selected="true" aria-controls="making-inspector">导图</button>
-          <button id="making-view-chat-btn" class="making-view-switch-btn" type="button" role="tab" aria-selected="false" aria-controls="making-conversation-pane">制作对话</button>
+          <button id="making-view-chat-btn" class="making-view-switch-btn" type="button" role="tab" aria-selected="false" aria-controls="making-conversation-pane">调整对话</button>
         </div>
 
         <div class="making-main">
           <!-- 左：链路库（找成品：名称／当前启用版本／有无新草稿；点击只查看） -->
-          <aside id="making-chain-library" class="making-chain-library" aria-label="链路库">
+          <aside id="making-chain-library" class="making-chain-library" aria-label="预设库">
             <div class="making-library-head">
-              <span class="making-library-title">链路库</span>
+              <span class="making-library-title">预设库</span>
               <span class="spacer"></span>
-              <button id="making-library-close-btn" class="making-mini-btn making-library-close" type="button" aria-label="收起链路库">收起</button>
-              <button id="making-new-chain-btn" class="making-mini-btn" type="button">新建制作</button>
+              <button id="making-library-close-btn" class="making-mini-btn making-library-close" type="button" aria-label="收起预设库">收起</button>
+              <button id="making-new-chain-btn" class="making-mini-btn" type="button">新建预设</button>
             </div>
             <form id="making-new-chain-form" class="making-new-chain-form hidden">
-              <label class="making-field-label" for="making-new-chain-name">链路名称</label>
+              <label class="making-field-label" for="making-new-chain-name">预设名称</label>
               <input type="text" id="making-new-chain-name" class="making-new-chain-input" placeholder="给这套想法起个名字" />
               <span class="making-new-chain-actions">
                 <button id="making-new-chain-confirm" class="making-mini-btn primary" type="submit">创建</button>
@@ -675,7 +675,7 @@
             </form>
             <div id="making-chain-list" class="making-chain-list" role="list"></div>
             <div id="making-chain-empty" class="making-chain-empty hidden">
-              <p class="making-chain-empty-title">还没有链路。</p>
+              <p class="making-chain-empty-title">还没有预设。</p>
               <p>说说你希望 AI 多做什么、少做什么，从一句话开始就行。</p>
             </div>
           </aside>
@@ -685,7 +685,7 @@
                不参与居中计算 -->
           <section id="making-inspector" class="making-inspector" aria-label="导图">
             <div id="making-inspector-empty" class="making-inspector-empty">
-              <p>从左侧选择一条链路，查看它的组装结构。</p>
+              <p>从左侧选择一个预设，查看它的组装结构。</p>
             </div>
             <div id="making-inspector-content" class="making-inspector-content hidden">
               <!-- 版本操作区（B 定稿两行结构，fix-ui-friction-2026-10）：上行＝正在查看
@@ -695,13 +695,13 @@
                 <div class="making-operations-identity">
                   <h2 id="making-inspector-title" class="making-inspector-title"></h2>
                   <span id="making-inspector-state" class="making-inspector-state"></span>
-                  <span class="making-version-using">正在使用：未启用链路</span>
+                  <span class="making-version-using">正在使用：未启用预设</span>
                 </div>
                 <div class="making-operations-actions">
                   <label class="making-field-label" for="making-version-select">版本</label>
                   <select id="making-version-select" class="making-version-select" aria-label="版本记录"></select>
                   <span class="making-operations-sep" aria-hidden="true"></span>
-                  <button id="making-delete-chain-btn" class="making-action-btn making-delete-chain-btn" type="button">删除链路</button>
+                  <button id="making-delete-chain-btn" class="making-action-btn making-delete-chain-btn" type="button">删除预设</button>
                   <button id="making-primary-btn" class="making-action-btn primary making-primary-btn" type="button"></button>
                 </div>
               </header>
@@ -736,7 +736,7 @@
                         <h4>回应要求 <span id="making-card-count" class="making-card-count">· 0 张卡</span></h4>
                       </div>
                       <div id="making-card-list" class="making-slot-list" role="list"></div>
-                      <p id="making-no-cards" class="making-no-cards hidden">这个版本还没有卡片。可以在制作对话里口述要求，让助手起草。</p>
+                      <p id="making-no-cards" class="making-no-cards hidden">这个版本还没有卡片。可以在调整对话里口述要求，让助手起草。</p>
                       <button id="making-add-card-btn" class="making-ghost" type="button" aria-expanded="false" aria-controls="making-quick-panel">＋ 添加回应要求</button>
                     </section>
                     <section id="making-posture-group" class="making-card-group making-posture-group" aria-label="回应风格">
@@ -793,8 +793,8 @@
               <aside id="making-reading-notes" class="making-reading-notes" aria-label="阅读说明">
                 <strong>阅读说明</strong>
                 <p>箭头只表示流向组装，不表示卡片执行顺序</p>
-                <p>启用对象是整个链路版本</p>
-                <p>展示链路的组装结构与适用条件，不代表 AI 内部思考过程。</p>
+                <p>启用对象是整个预设版本</p>
+                <p>展示预设的组装结构与适用条件，不代表 AI 内部思考过程。</p>
               </aside>
               <section class="making-response-guide" aria-label="回应流程说明">
                 <h3>Next Story 怎样回应你的问题</h3>
@@ -804,17 +804,17 @@
             </div>
           </section>
 
-          <!-- 「制作对话」标签内容区（做零件；add-chain-mindmap-v0 起为内容区双标签之一，
+          <!-- 「调整对话」标签内容区（做零件；add-chain-mindmap-v0 起为内容区双标签之一，
                DOM 与行为原样保留）：会话按链路组织：空态引导＋最近会话／历史列表 -->
-          <aside id="making-conversation-pane" class="making-conversation-pane" aria-label="制作对话">
+          <aside id="making-conversation-pane" class="making-conversation-pane" aria-label="调整对话">
             <header class="making-conversation-head">
-              <h2 class="making-conversation-title">正在制作：<span id="making-conversation-object">未选择</span></h2>
+              <h2 class="making-conversation-title">正在调整：<span id="making-conversation-object">未选择</span></h2>
             </header>
             <div id="making-conversation-body" class="making-conversation-body">
               <!-- 空态：无制作对象时的引导＋所浏览链路的最近会话入口 -->
               <div id="making-conversation-empty" class="making-conversation-empty">
                 <p class="making-conversation-hint">说说你希望 AI 多做什么、少做什么，从一句话开始就行。</p>
-                <button id="making-conversation-start-btn" class="making-action-btn primary" type="button">开始新制作</button>
+                <button id="making-conversation-start-btn" class="making-action-btn primary" type="button">开始新会话</button>
                 <div id="making-conversation-recent" class="making-recent hidden"></div>
               </div>
               <!-- 会话打开后的主区：工具条＋历史列表＋提示＋转录 -->
@@ -845,7 +845,7 @@
                   <select id="making-trial-focus" class="making-trial-focus" aria-label="试问的关注文档"></select>
                   <label class="making-field-label" for="making-trial-question">试问问题（先过目，可修改）</label>
                   <textarea id="making-trial-question" class="making-trial-question" rows="3" placeholder="写下这次试问要问的问题，过目后再开始"></textarea>
-                  <p class="making-trial-note">试问走真实日常陪想链路：材料自动附带、按需补读照旧请求授权；默认只跑带卡一版，不带卡对照需显式发起。试问不会启用这版卡片，也不产生讨论档案。</p>
+                  <p class="making-trial-note">试问走真实的日常陪想流程：材料自动附带、按需补读照旧请求授权；默认只跑带卡一版，不带卡对照需显式发起。试问不会启用这版卡片，也不产生讨论档案。</p>
                   <p id="making-trial-guard" class="making-trial-guard hidden" role="alert"></p>
                   <div class="making-trial-actions">
                     <button id="making-trial-cancel" class="making-mini-btn" type="button">取消</button>
@@ -859,9 +859,9 @@
                 </div>
               </section>
             </div>
-            <form id="making-conversation-form" class="making-conversation-form" aria-label="制作对话输入">
-              <label class="making-field-label" for="making-conversation-input">制作对话输入</label>
-              <textarea id="making-conversation-input" class="making-conversation-input" rows="3" placeholder="先开始或继续一个制作会话"></textarea>
+            <form id="making-conversation-form" class="making-conversation-form" aria-label="调整对话输入">
+              <label class="making-field-label" for="making-conversation-input">调整对话输入</label>
+              <textarea id="making-conversation-input" class="making-conversation-input" rows="3" placeholder="先开始或继续一个会话"></textarea>
               <span class="making-form-actions">
                 <button id="making-conversation-stop" class="making-mini-btn" type="button" hidden>停止</button>
                 <button id="making-conversation-send" class="making-mini-btn ai-send-mark" aria-label="发送" type="submit" disabled><img src="src/assets/user-mark.png" alt="" aria-hidden="true"><span class="ai-send-label">发送</span></button>

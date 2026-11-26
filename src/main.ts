@@ -69,7 +69,7 @@ window.addEventListener("DOMContentLoaded", () => {
         if (workPath === null) {
           return {
             status: "unavailable" as const,
-            reason: "还没有打开的作品。试问要以一个真实作品为试用环境，请先打开或新建一个作品。",
+            reason: "还没有打开的项目。试问要以一个真实项目为试用环境，请先打开或新建一个项目。",
           };
         }
         return {

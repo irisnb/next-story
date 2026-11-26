@@ -102,23 +102,23 @@ test("AI dock header exposes new-conversation and collapse entries", () => {
 });
 
 test("making module exposes a fourth tab and a status bar bound to the global active chain", () => {
-  // 第四页面：主导航末位新增「制作模块」，独立占用主内容区。
-  assert.match(html, /<button\b[^>]*\bid="tab-making"[^>]*>制作<\/button>/);
-  assert.match(html, /<section\b[^>]*\bid="module-making"[^>]*aria-label="制作模块"/);
+  // 第四页面：主导航末位新增「提示词引擎」，独立占用主内容区。
+  assert.match(html, /<button\b[^>]*\bid="tab-making"[^>]*>提示词引擎<\/button>/);
+  assert.match(html, /<section\b[^>]*\bid="module-making"[^>]*aria-label="提示词引擎"/);
   // 状态条（常驻）：启用态（名·第N版｜所有项目共用）与未启用态；纯全局只读展示，
   // 停用入口由版本操作区主按钮承担（下一个测试断言）。
   assert.match(html, /\bid="making-status-bar"/);
   assert.match(html, /\bid="making-status-active"/);
   assert.match(html, /\bid="making-status-text"/);
-  assert.match(html, /\bid="making-status-idle"[^>]*>当前未启用链路，使用日常陪想/);
+  assert.match(html, /\bid="making-status-idle"[^>]*>当前未启用预设，使用日常陪想/);
   assert.match(html, /从下一轮开始使用；正在生成的回复沿用发起时的版本/);
 });
 
 test("making module exposes dual tabs, graph zones, and unified detail mounts", () => {
-  // 内容区双标签「导图｜制作对话」：链路库左栏保留，状态条常驻在标签之上。
-  assert.match(html, /<aside\b[^>]*\bid="making-chain-library"[^>]*aria-label="链路库"/);
+  // 内容区双标签「导图｜调整对话」：预设库左栏保留，状态条常驻在标签之上。
+  assert.match(html, /<aside\b[^>]*\bid="making-chain-library"[^>]*aria-label="预设库"/);
   assert.match(html, /<section\b[^>]*\bid="making-inspector"[^>]*aria-label="导图"/);
-  assert.match(html, /<aside\b[^>]*\bid="making-conversation-pane"[^>]*aria-label="制作对话"/);
+  assert.match(html, /<aside\b[^>]*\bid="making-conversation-pane"[^>]*aria-label="调整对话"/);
   // 版本操作区（固定头区，B 定稿两行结构）：上行查看/使用双状态标注，下行版本选择＋
   // 删除链路＋单一状态化主按钮（启用/回退/停用三态合一，无独立启停按钮）。
   assert.match(html, /<header\b[^>]*\bmaking-version-operations\b[^>]*aria-label="版本操作区"/);
@@ -128,7 +128,7 @@ test("making module exposes dual tabs, graph zones, and unified detail mounts", 
   assert.match(html, /<span\b[^>]*class="[^"]*making-version-using[^"]*"/);
   assert.match(html, /\bid="making-view-switch"/);
   assert.match(html, /<button\b[^>]*\bid="making-view-map-btn"[^>]*role="tab"[^>]*>导图<\/button>/);
-  assert.match(html, /<button\b[^>]*\bid="making-view-chat-btn"[^>]*role="tab"[^>]*>制作对话<\/button>/);
+  assert.match(html, /<button\b[^>]*\bid="making-view-chat-btn"[^>]*role="tab"[^>]*>调整对话<\/button>/);
   // 链路库：新建（简单命名）＋列表＋空库口述引导。
   assert.match(html, /\bid="making-new-chain-btn"/);
   assert.match(html, /\bid="making-new-chain-form"/);
@@ -155,11 +155,11 @@ test("making module exposes dual tabs, graph zones, and unified detail mounts", 
   assert.match(html, /\bid="making-full-detail"/);
   assert.match(html, /\bid="making-card-panel"/);
   assert.match(html, /\bid="making-full-back"[^>]*>返回导图/);
-  // 制作对话：标题「正在制作」＋空态引导＋「开始新制作」＋真实会话接线挂点
+  // 调整对话：标题「正在调整」＋空态引导＋「开始新会话」＋真实会话接线挂点
   // （车道 F2a：会话主区／历史列表／提示行／停止入口；占位文案已随接线移除）。
-  assert.match(html, /正在制作：<span id="making-conversation-object">未选择<\/span>/);
+  assert.match(html, /正在调整：<span id="making-conversation-object">未选择<\/span>/);
   assert.match(html, /\bid="making-conversation-body"/);
-  assert.match(html, /\bid="making-conversation-start-btn"[^>]*>开始新制作/);
+  assert.match(html, /\bid="making-conversation-start-btn"[^>]*>开始新会话/);
   assert.match(html, /\bid="making-conversation-empty"/);
   assert.match(html, /\bid="making-conversation-recent"/);
   assert.match(html, /\bid="making-conversation-active"/);
@@ -211,6 +211,6 @@ test("making module keeps the reading notes bar with three exact sentences", () 
   // 阅读说明条在图区容器之外贴底（不参与图区垂直居中计算），三句逐字固定。
   assert.match(html, /\bid="making-reading-notes"/);
   assert.match(html, /箭头只表示流向组装，不表示卡片执行顺序/);
-  assert.match(html, /启用对象是整个链路版本/);
-  assert.match(html, /展示链路的组装结构与适用条件，不代表 AI 内部思考过程。/);
+  assert.match(html, /启用对象是整个预设版本/);
+  assert.match(html, /展示预设的组装结构与适用条件，不代表 AI 内部思考过程。/);
 });

@@ -9,7 +9,7 @@ import { renderHelpFaqItems, setupHelpSection } from "../src/help-section.ts";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 
-/** design.md 附录 B 十一条问题定稿（逐字硬编码，防数据文件漂移）。 */
+/** 十一条问题定稿（逐字硬编码，防数据文件漂移）：第 1、10 条见 rename-making-to-prompt-engine/design.md 附录 A，其余九条见 first-run-guide-and-help/design.md 附录 B。 */
 const EXPECTED_FAQ_QUESTIONS = [
   "界面四个标签各管什么？",
   "会自动保存吗？",
@@ -20,7 +20,7 @@ const EXPECTED_FAQ_QUESTIONS = [
   "\"让我再读几篇\"是怎么回事？",
   "有没有它不能看的？",
   "AI 会改我的稿子吗？",
-  "制作页怎么用？",
+  "提示词引擎怎么用？",
   "怎么重看软件引导？",
 ] as const;
 

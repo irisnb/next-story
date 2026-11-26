@@ -142,13 +142,13 @@ test("title derivation truncates and falls back honestly", () => {
   const long = deriveMakingTitle("这是一条非常长的第一条制作消息需要被截断处理掉");
   assert.equal(long.length, 21);
   assert.ok(long.endsWith("…"));
-  assert.equal(deriveMakingTitle("   "), "制作会话");
+  assert.equal(deriveMakingTitle("   "), "会话");
 });
 
 test("chain status preamble lists the latest version in full and degrades honestly", () => {
   // 无版本：如实注明，不虚构任何卡。
   const empty: Chain = { id: "c1", name: "空链路", created_at: "t", versions: [] };
-  assert.equal(buildChainStatusMessage(empty), "【链路现状】当前链路「空链路」还没有版本。");
+  assert.equal(buildChainStatusMessage(empty), "【预设现状】当前预设「空链路」还没有版本。");
 
   // 多版本：只取最新（末位）版本；逐卡列类型、卡名、触发描述与正文全文。
   const chain: Chain = {
@@ -178,7 +178,7 @@ test("chain status preamble lists the latest version in full and degrades honest
     ],
   };
   const text = buildChainStatusMessage(chain);
-  assert.match(text, /^【链路现状】/);
+  assert.match(text, /^【预设现状】/);
   assert.match(text, /最新版本是第 2 版，共 2 张卡/);
   assert.match(text, /要求卡「反差」/);
   assert.ok(text.includes("适用：a\n不适用：b"), "触发描述全文（含负例行）");
@@ -484,7 +484,7 @@ async function browseChain(fixture: ConversationFixture, chainId: string): Promi
 
 async function startMaking(fixture: ConversationFixture): Promise<void> {
   await clickElement(fixture, "making-conversation-start-btn");
-  // 「开始新制作」会自动发出「链路现状」附言轮（保存→启动→发送→终态→再保存），
+  // 「开始新会话」会自动发出「预设现状」附言轮（保存→启动→发送→终态→再保存），
   // 多等一轮微任务让附言落地，后续断言面对的是稳定状态（任务 7.6）。
   await flushPromises(16);
 }
@@ -585,7 +585,7 @@ test("empty state offers continue entry and history for a chain with sessions", 
     await browseChain(fixture, chain.id);
     const recent = elementOf(fixture, "making-conversation-recent");
     assert.equal(recent.classList.contains("hidden"), false);
-    assert.match(recent.textContent ?? "", /继续上次制作：克制对白/);
+    assert.match(recent.textContent ?? "", /继续上次会话：克制对白/);
     assert.match(recent.textContent ?? "", /2026-10-05/);
   } finally {
     fixture.restore();
@@ -700,7 +700,7 @@ test("saving a draft requires confirmation and writes a new version without acti
       body: "指出过火的台词，说明问题，再给两种更克制的写法候选，由你决定用哪种。",
       slot_type: "requirement",
     }]);
-    assert.equal(versionCall.args?.changeNote, "制作会话保存");
+    assert.equal(versionCall.args?.changeNote, "会话保存");
     assert.ok(fixture.backend.calls.filter((call) => call.cmd === "chain_library_load").length >= 2, "保存后重读链路库");
     const notice = elementOf(fixture, "making-session-notice");
     assert.match(notice.textContent ?? "", /已保存为「情节探索·第2版」草稿/, "链路已有第1版，草稿追加为第2版");
@@ -949,7 +949,7 @@ test("a new session auto-sends the chain status preamble with full card texts", 
     assert.ok(send, "附言已发出");
     assert.equal(send.args?.conversationId, id);
     const text = String(send.args?.text);
-    assert.match(text, /^【链路现状】/);
+    assert.match(text, /^【预设现状】/);
     assert.match(text, /第 2 版/, "取最新版本（末位）");
     assert.match(text, /要求卡「反差与反转」/);
     assert.ok(
@@ -971,7 +971,7 @@ test("a new session auto-sends the chain status preamble with full card texts", 
     // 档案：首条 user 轮即附言（对用户可见），助手轮正常终态；附言不派生标题。
     const record = savedRecordOf(fixture, id);
     assert.equal(record?.turns[0]?.role, "user");
-    assert.match(record?.turns[0]?.text ?? "", /^【链路现状】/);
+    assert.match(record?.turns[0]?.text ?? "", /^【预设现状】/);
     assert.equal(record?.turns[1]?.status, "success", "助手自然回应");
     assert.equal(record?.title, "", "附言不占用标题，标题留给用户首条口述");
   } finally {
@@ -988,8 +988,8 @@ test("a new session on a versionless chain notes the honest status and stays usa
     const send = fixture.backend.calls.find((call) => call.cmd === "making_send_message");
     assert.ok(send, "无版本链路同样发附言（如实注明）");
     const text = String(send.args?.text);
-    assert.match(text, /^【链路现状】/);
-    assert.match(text, /当前链路「空链路」还没有版本/);
+    assert.match(text, /^【预设现状】/);
+    assert.match(text, /当前预设「空链路」还没有版本/);
 
     // 会话照常可用：用户可直接口述，第二轮正常发送。
     assert.equal((elementOf(fixture, "making-conversation-input") as HTMLTextAreaElement).disabled, false);
@@ -1031,7 +1031,7 @@ test("continuing an existing session never repeats the status preamble", async (
     const sends = fixture.backend.calls.filter((call) => call.cmd === "making_send_message");
     assert.equal(sends.length, 1);
     assert.equal(sends[0]?.args?.text, "再出一版");
-    assert.ok(sends.every((call) => !String(call.args?.text).startsWith("【链路现状】")));
+    assert.ok(sends.every((call) => !String(call.args?.text).startsWith("【预设现状】")));
     const record = savedRecordOf(fixture, "mc-old");
     assert.equal(record?.turns.length, 4, "不新增附言轮");
   } finally {
@@ -1158,7 +1158,7 @@ test("history list opens sessions and deletion is an explicit confirmed action",
     assert.ok(fixture.backend.calls.some((call) => call.cmd === "making_conversation_delete" && call.args?.conversationId === "mc-old"));
     assert.equal(fixture.backend.conversations.has("mc-old"), false);
     assert.match(fixture.confirms[0], /不可恢复/);
-    // 删除后的兜底新会话会自动发「链路现状」附言轮：等完该异步再结束用例，
+    // 删除后的兜底新会话会自动发「预设现状」附言轮：等完该异步再结束用例，
     // 避免续段在夹具销毁、全局 document 复位后才执行（任务 7.6）。
     await flushPromises(24);
   } finally {
@@ -1240,7 +1240,7 @@ test("empty library dictation starts an unbound session without a chain or statu
     await startMaking(fixture);
     const id = currentConversationId(fixture);
     assert.match(id, /^mc-/);
-    // 未绑定：不自动发「链路现状」附言（无链路可述，不虚构）；输入可用。
+    // 未绑定：不自动发「预设现状」附言（无链路可述，不虚构）；输入可用。
     assert.equal(messageTexts(fixture).length, 0, "不虚构链路现状附言");
     assert.equal((elementOf(fixture, "making-conversation-input") as HTMLTextAreaElement).disabled, false);
     const saved = savedRecordOf(fixture, id);

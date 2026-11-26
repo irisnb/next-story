@@ -155,7 +155,7 @@ async function openRecordDetail(
     : "（不指定）";
   meta.textContent =
     `${trialRunKindLabel(record.with_card)} · ${record.chain_name}·第${record.version_index}版 · ` +
-    `作品：${record.work_title} · 关注文档：${focusLabel} · ${trialTimeLabel(record.created_at)}`;
+    `项目：${record.work_title} · 关注文档：${focusLabel} · ${trialTimeLabel(record.created_at)}`;
 
   const questionLabel = detailLabel("问题全文");
   const questionText = document.createElement("pre");

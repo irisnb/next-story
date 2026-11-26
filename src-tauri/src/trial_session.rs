@@ -242,7 +242,7 @@ fn trial_lock_unavailable_error() -> GenerateAiError {
 fn story_recovery_required_error() -> GenerateAiError {
     GenerateAiError::new(
         GenerateAiErrorCode::StoryRecoveryRequired,
-        "作品有未完成的保存，请重新打开作品完成恢复后再试。本次 AI 请求未发送。",
+        "项目有未完成的保存，请重新打开项目完成恢复后再试。本次 AI 请求未发送。",
     )
 }
 
@@ -258,7 +258,7 @@ fn invalid_focus_document_error() -> GenerateAiError {
 fn work_open_failed_error() -> GenerateAiError {
     GenerateAiError::new(
         GenerateAiErrorCode::InvalidResponse,
-        "试用作品无法打开，本次请求未发送。",
+        "试用项目无法打开，本次请求未发送。",
     )
 }
 
@@ -768,7 +768,7 @@ pub(crate) async fn trial_send_message(
     else {
         return Ok(GenerateAiResult::failure(GenerateAiError::new(
             GenerateAiErrorCode::InvalidResponse,
-            "缺少试用作品：请先打开一个作品，再从制作页发起试问",
+            "缺少试用项目：请先打开一个项目，再从提示词引擎发起试问",
         )));
     };
     let dir = match app.path().app_local_data_dir() {
@@ -1861,7 +1861,7 @@ setInterval(() => {}, 1000);
         assert!(!result.ok);
         let message = result.error.as_ref().expect("err").message.clone();
         assert!(
-            message.contains("链路不存在"),
+            message.contains("预设不存在"),
             "未知链路错误应如实传达: {message}"
         );
 

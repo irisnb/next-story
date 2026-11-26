@@ -48,10 +48,10 @@ import {
  * - 卡草稿：解析助手消息中的标记块渲染草稿面板；**只有用户点「保存这版草稿」
  *   并经确认后才 `chain_save_version`**（链路库不因助手输出自动写入）；
  *   「开始试问」留给下一车道（钩子见 `setTrialLauncher`）。
- * - 新会话链路现状附言（add-posture-slot 任务 7.6）：新会话建立（「开始新制作」
- *   等 startNewSession 路径）后自动经既有发送通道发出首条「链路现状」附言
+ * - 新会话预设现状附言（add-posture-slot 任务 7.6）：新会话建立（「开始新会话」
+ *   等 startNewSession 路径）后自动经既有发送通道发出首条「预设现状」附言
  *   （最新版本全部卡的全文），让制作助手能完整重述既有卡（「并存」草稿）；
- *   取不到链路时不发（守则的诚实回退覆盖）；「继续上次制作」不重复附言。
+ *   取不到链路时不发（守则的诚实回退覆盖）；「继续上次会话」不重复附言。
  * - 本控制器不触碰任何作品数据（制作助手不读作品；user 文本纯文本直发）。
  */
 
@@ -230,7 +230,7 @@ export function setupMakingConversation(
     if (saveError !== null) {
       dom.sessionNotice.classList.remove("hidden", "making-session-notice-error");
       dom.sessionNotice.classList.add("making-session-notice-error");
-      dom.sessionNotice.textContent = `制作会话保存失败：${saveError}（当前内容未保存成功，可继续对话）`;
+      dom.sessionNotice.textContent = `会话保存失败：${saveError}（当前内容未保存成功，可继续对话）`;
       return;
     }
     if (notice !== null) {
@@ -249,7 +249,7 @@ export function setupMakingConversation(
     const enabled = session !== null && !generating;
     dom.conversationInput.disabled = !enabled;
     dom.conversationInput.placeholder = session === null
-      ? "先开始或继续一个制作会话"
+      ? "先开始或继续一个会话"
       : "说说希望 AI 多做什么、少做什么";
     dom.conversationSend.disabled = !enabled;
     dom.conversationSend.removeAttribute("title");
@@ -299,7 +299,7 @@ export function setupMakingConversation(
     const chainId = browseChainId;
     const chain = chainId === null ? null : getChain(chainId);
     if (listError !== null) {
-      container.append(recentLine(`读取制作会话列表失败：${listError}`));
+      container.append(recentLine(`读取会话列表失败：${listError}`));
       return;
     }
     if (listSkipped.length > 0) {
@@ -311,13 +311,13 @@ export function setupMakingConversation(
     }
     const heading = document.createElement("p");
     heading.className = "making-recent-title";
-    heading.textContent = chainId === null ? "未绑定的制作会话" : `「${chain?.name ?? "该链路"}」的制作会话`;
+    heading.textContent = chainId === null ? "未绑定的会话" : `「${chain?.name ?? "该预设"}」的会话`;
     container.append(heading);
     const [mostRecent, ...rest] = list;
     const continueBtn = document.createElement("button");
     continueBtn.type = "button";
     continueBtn.className = "making-action-btn primary making-recent-continue";
-    continueBtn.textContent = `继续上次制作：${makingListTitle(mostRecent.title)}（${makingListUpdatedAtLabel(mostRecent.updated_at)}，${mostRecent.turn_count} 轮）`;
+    continueBtn.textContent = `继续上次会话：${makingListTitle(mostRecent.title)}（${makingListUpdatedAtLabel(mostRecent.updated_at)}，${mostRecent.turn_count} 轮）`;
     continueBtn.addEventListener("click", () => {
       if (chainId !== null) switchMakingObject(chainId);
       void openConversation(mostRecent.id);
@@ -376,14 +376,14 @@ export function setupMakingConversation(
     container.classList.toggle("hidden", !historyOpen);
     if (!historyOpen) return;
     if (listError !== null) {
-      container.append(recentLine(`读取制作会话列表失败：${listError}`));
+      container.append(recentLine(`读取会话列表失败：${listError}`));
       return;
     }
     if (listSkipped.length > 0) {
       container.append(recentLine(`有 ${listSkipped.length} 份历史会话无法读取，已跳过。`));
     }
     if (list.length === 0) {
-      container.append(recentLine("还没有制作会话。"));
+      container.append(recentLine("还没有会话。"));
       return;
     }
     container.append(buildSessionList(list, scopeChainId));
@@ -427,7 +427,7 @@ export function setupMakingConversation(
     if (session === null) {
       const hint = document.createElement("p");
       hint.className = "making-recent-note";
-      hint.textContent = "点「新会话」开始，或从「历史会话」继续之前的制作。";
+      hint.textContent = "点「新会话」开始，或从「历史会话」继续之前的会话。";
       container.append(hint);
       if (shouldStick) scrollToBottom();
       return;
@@ -486,13 +486,13 @@ export function setupMakingConversation(
 
   // ========== 卡草稿面板（保存经用户确认；试问留钩子） ==========
 
-  /** 草稿保存的链路名：已绑定取链路名；未绑定以会话标题（首条口述）为名，空则「新链路」。 */
+  /** 草稿保存的预设名：已绑定取预设名；未绑定以会话标题（首条口述）为名，空则「新预设」。 */
   function chainNameOf(session: MakingSessionRuntime): string {
     const boundChainId = session.record.chain_id;
     const boundName = boundChainId === null ? null : getChain(boundChainId)?.name ?? null;
     if (boundName !== null) return boundName;
     const title = session.record.title.trim();
-    return title.length > 0 ? title : "新链路";
+    return title.length > 0 ? title : "新预设";
   }
 
   function buildDraftPanel(assistantText: string, session: MakingSessionRuntime, turnIndex: number): HTMLElement | null {
@@ -540,7 +540,7 @@ export function setupMakingConversation(
       trial.addEventListener("click", () => trialLauncher!({ chainId: boundChainId, chainName, drafts }));
     } else {
       trial.disabled = true;
-      trial.title = boundChainId === null ? "先保存草稿建立链路后再试问" : "试问功能随后接入";
+      trial.title = boundChainId === null ? "先保存草稿建立预设后再试问" : "试问功能随后接入";
     }
     actions.append(save, trial);
     panel.append(actions);
@@ -592,7 +592,7 @@ export function setupMakingConversation(
           session.record.id,
           chainName,
           cards,
-          "制作会话保存",
+          "会话保存",
           call,
         );
         await persistBinding(session, result.chain.id, result);
@@ -604,7 +604,7 @@ export function setupMakingConversation(
     }
     // 已绑定：追加新版本（普通保存路径）。
     try {
-      const version = await chainSaveVersion(boundChainId, cards, "制作会话保存", call);
+      const version = await chainSaveVersion(boundChainId, cards, "会话保存", call);
       notice = {
         kind: "info",
         text: `已保存为「${chainName}·第${version.index}版」草稿；尚未启用，启用请在结构检视里显式操作。`,
@@ -640,7 +640,7 @@ export function setupMakingConversation(
       session.pendingBindChainId = chainId;
       notice = {
         kind: "error",
-        text: "链路已建立，但会话绑定未能保存；请再次点「保存这版草稿」补保存绑定（不会重复建立链路或版本）。",
+        text: "预设已建立，但会话绑定未能保存；请再次点「保存这版草稿」补保存绑定（不会重复建立预设或版本）。",
       };
       renderNotice();
       return;
@@ -654,7 +654,7 @@ export function setupMakingConversation(
       // 既有链路已有不同版本：明确冲突，不谎称已保存；恢复绑定后由普通保存追加。
       notice = {
         kind: "info",
-        text: `该制作会话此前已建立链路「${result.chain.name}」；已绑定。当前草稿与既有版本不同，请再次点「保存这版草稿」追加为新版本。`,
+        text: `该会话此前已建立预设「${result.chain.name}」；已绑定。当前草稿与既有版本不同，请再次点「保存这版草稿」追加为新版本。`,
       };
     } else {
       const version = result.chain.versions[result.chain.versions.length - 1];
@@ -733,7 +733,7 @@ export function setupMakingConversation(
 
   /**
    * 发送一轮用户消息（正常轮次机制：本地追加轮次 → 整档保存 → 懒启动会话 →
-   * 发送 → 流式渲染 → 终态原子更新 → 再保存）。手动输入与新会话的「链路现状」
+   * 发送 → 流式渲染 → 终态原子更新 → 再保存）。手动输入与新会话的「预设现状」
    * 附言共用此通道；附言不派生标题（标题留给用户首条口述）。附言发送期间同样
    * 占用「同会话单轮进行中禁发」约束。
    */
@@ -814,15 +814,15 @@ export function setupMakingConversation(
   async function deleteConversation(entry: MakingConversationSummary): Promise<void> {
     // 删制作会话不可恢复：应用内确认窗危险变体（in-app-confirmation），文案逐字保留。
     if (!await confirmAction({
-      title: `删除制作会话「${makingListTitle(entry.title)}」？`,
-      body: `删除制作会话「${makingListTitle(entry.title)}」？对话记录将删除，不可恢复；链路与卡片不受影响。`,
+      title: `删除会话「${makingListTitle(entry.title)}」？`,
+      body: `删除会话「${makingListTitle(entry.title)}」？对话记录将删除，不可恢复；预设与卡片不受影响。`,
       confirmLabel: "删除",
       danger: true,
     })) return;
     try {
       await makingConversationDelete(entry.id, call);
     } catch (error) {
-      notice = { kind: "error", text: `删除制作会话失败：${errorMessage(error)}` };
+      notice = { kind: "error", text: `删除会话失败：${errorMessage(error)}` };
       renderNotice();
       return;
     }
@@ -865,14 +865,14 @@ export function setupMakingConversation(
       renderPane();
       void refreshList();
     } catch (error) {
-      notice = { kind: "error", text: `打开制作会话失败：${errorMessage(error)}` };
+      notice = { kind: "error", text: `打开会话失败：${errorMessage(error)}` };
       renderPane();
     }
   }
 
   function startNewSession(): void {
     // 允许未绑定会话（空库直接口述）：makingChainId 为 null 时 chain_id 记 null，
-    // 不发「链路现状」附言（没有链路可述，不虚构），保存草稿时才建立链路并绑定。
+    // 不发「预设现状」附言（没有链路可述，不虚构），保存草稿时才建立链路并绑定。
     const record: MakingConversationRecord = {
       id: generateMakingConversationId(),
       chain_id: makingChainId,
@@ -889,14 +889,14 @@ export function setupMakingConversation(
     renderPane();
     void refreshList();
     dom.conversationInput.focus();
-    // 新会话链路现状附言（add-posture-slot 任务 7.6）：建立新会话后自动经既有
-    // 发送通道发出首条「链路现状」附言（最新版本全部卡的全文），让制作助手拿到
+    // 新会话预设现状附言（add-posture-slot 任务 7.6）：建立新会话后自动经既有
+    // 发送通道发出首条「预设现状」附言（最新版本全部卡的全文），让制作助手拿到
     // 既有卡的完整内容（「并存」草稿须完整重述）。取不到链路（getChain null）时
     // 不发（守则的诚实回退覆盖）、不报错；发送失败走正常失败轮如实呈现，不阻断
-    // 会话。「继续上次制作」（openConversation）不经此路径，不重复附言。
+    // 会话。「继续上次会话」（openConversation）不经此路径，不重复附言。
     const chain = makingChainId === null ? null : getChain(makingChainId);
     if (chain === null) {
-      // 未绑定（空库直接口述）：无「链路现状」附言可发；立即落一版空档案，
+      // 未绑定（空库直接口述）：无「预设现状」附言可发；立即落一版空档案，
       // 使未绑定会话在重启后仍可从最近入口重开（保存失败如实提示，不阻断）。
       void saveSession(runtime);
       return;

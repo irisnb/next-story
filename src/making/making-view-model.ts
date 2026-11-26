@@ -22,14 +22,14 @@ import type {
 
 /** 导图免责说明句（不暗示 AI 内部思考过程；呈现于阅读说明条）。 */
 export const MAKING_DISCLAIMER =
-  "展示链路的组装结构与适用条件，不代表 AI 内部思考过程。";
+  "展示预设的组装结构与适用条件，不代表 AI 内部思考过程。";
 
 /** 状态条的生效时机说明（启用与停用共用同一句）。 */
 export const MAKING_STATUS_TIMING_NOTE =
   "从下一轮开始使用；正在生成的回复沿用发起时的版本";
 
 /** 未启用链路时的状态条文案。 */
-export const MAKING_STATUS_IDLE_TEXT = "当前未启用链路，使用日常陪想";
+export const MAKING_STATUS_IDLE_TEXT = "当前未启用预设，使用日常陪想";
 
 /** 未启用版本的状态标注（明示，不用启用色视觉）。 */
 export const MAKING_STATE_NOT_ACTIVE = "尚未启用";
@@ -39,13 +39,13 @@ export const MAKING_STATE_ACTIVE = "当前启用版本";
 
 /**
  * 主按钮停用态文字（fix-ui-friction-2026-10 · B 定稿）：查看的正是当前启用版本时，
- * 同一主按钮显示「停用当前链路」（停用入口收敛为主按钮身份，不再独立成按钮）。
+ * 同一主按钮显示「停用当前预设」（停用入口收敛为主按钮身份，不再独立成按钮）。
  */
-export const MAKING_DEACTIVATE_LABEL = "停用当前链路";
+export const MAKING_DEACTIVATE_LABEL = "停用当前预设";
 
-/** 停用确认文字（沿用既有停用文案，一字不改）。 */
+/** 停用确认文字（沿用既有停用文案的句式；2026-11-26 仅随更名换词）。 */
 export const MAKING_DEACTIVATE_CONFIRM =
-  "停用当前链路？从下一轮提问开始回到日常陪想；链路、版本与试问档案全部保留。";
+  "停用当前预设？从下一轮提问开始回到日常陪想；预设、版本与试问档案全部保留。";
 
 /**
  * 阅读说明条三句（图区容器之外贴底固定呈现；不参与图区垂直居中计算）。
@@ -54,8 +54,8 @@ export const MAKING_DEACTIVATE_CONFIRM =
  */
 export const MAKING_READING_NOTES: readonly string[] = [
   "箭头只表示流向组装，不表示卡片执行顺序",
-  "启用对象是整个链路版本",
-  "展示链路的组装结构与适用条件，不代表 AI 内部思考过程。",
+  "启用对象是整个预设版本",
+  "展示预设的组装结构与适用条件，不代表 AI 内部思考过程。",
 ];
 
 /**
@@ -69,8 +69,8 @@ export const MAKING_BASE_ITEMS: readonly {
 }[] = [
   { key: "redline", title: "红线", description: "AI 不改写你的文档；回复只是临时材料，判断权始终在你手里。" },
   { key: "stance", title: "基本立场", description: "AI 只提观察、问题与可能性，不替你判断创意高低，不把假设当成事实。" },
-  { key: "tools", title: "工具", description: "阅读、检索等公共能力对所有链路一样可用，不按链路分档。" },
-  { key: "materials", title: "材料规则", description: "AI 只按你授权的范围读取作品材料；链路不改变任何读取授权。" },
+  { key: "tools", title: "工具", description: "阅读、检索等公共能力对所有预设一样可用，不按预设分档。" },
+  { key: "materials", title: "材料规则", description: "AI 只按你授权的范围读取作品材料；预设不改变任何读取授权。" },
 ];
 
 /**
@@ -88,20 +88,20 @@ export const MAKING_DYNAMIC_ITEMS: readonly {
 ];
 
 /** 每轮动态详情的尾注（明示「自动」语义，不给配置暗示）。 */
-export const MAKING_DYNAMIC_NOTE = "这些随每轮现场变化，由系统自动加入，不是可配置的链路要求。";
+export const MAKING_DYNAMIC_NOTE = "这些随每轮现场变化，由系统自动加入，不是可配置的预设内容。";
 
 /** 卡片详情底部「修改／删除／添加」三操作的按钮文字（统一转制作对话执行）。 */
 export const MAKING_DETAIL_ACTION_LABELS: readonly {
   readonly action: "modify" | "delete" | "add";
   readonly label: string;
 }[] = [
-  { action: "modify", label: "请制作助手修改" },
+  { action: "modify", label: "请提示词助手修改" },
   { action: "delete", label: "删除卡片" },
-  { action: "add", label: "请制作助手添加回应要求" },
+  { action: "add", label: "请提示词助手添加回应要求" },
 ];
 
 /** 「添加」操作的目标类型必须明确（add-posture-slot 任务 4.2）：姿态类专用文案。 */
-export const MAKING_ADD_POSTURE_CARD_LABEL = "请制作助手添加回应风格";
+export const MAKING_ADD_POSTURE_CARD_LABEL = "请提示词助手添加回应风格";
 
 /**
  * 姿态卡「何时用」的固定说明（add-posture-slot D3）：触发描述仅供选择参考，
@@ -138,13 +138,13 @@ export function resolveActive(
   return { chain, version };
 }
 
-/** 状态条文字：启用→「当前链路：名·第N版」（零卡版本追加「（未附加自定义）」）；未启用→日常陪想提示；读库失败→错误。 */
+/** 状态条文字：启用→「当前预设：名·第N版」（零卡版本追加「（未附加自定义）」）；未启用→日常陪想提示；读库失败→错误。 */
 export function buildMakingStatusView(
   library: ChainLibrary | null,
   loadError: string | null,
 ): MakingStatusView {
   if (loadError !== null) {
-    return { kind: "error", label: `链路库读取失败：${loadError}` };
+    return { kind: "error", label: `预设库读取失败：${loadError}` };
   }
   if (library === null) {
     return { kind: "idle", label: MAKING_STATUS_IDLE_TEXT };
@@ -158,7 +158,7 @@ export function buildMakingStatusView(
   const zeroCardSuffix = resolved.version.cards.length === 0 ? "（未附加自定义）" : "";
   return {
     kind: "active",
-    label: `当前链路：${resolved.chain.name}·第${resolved.version.index}版${zeroCardSuffix}`,
+    label: `当前预设：${resolved.chain.name}·第${resolved.version.index}版${zeroCardSuffix}`,
     timingNote: MAKING_STATUS_TIMING_NOTE,
   };
 }
@@ -251,7 +251,7 @@ export type MakingPrimaryAction =
   | { readonly kind: "enable"; readonly label: string; readonly confirmLabel: "启用"; readonly confirm: string }
   /** 同一链路内查看早于启用版本的版本 →「回退到「名称·第N版」」。 */
   | { readonly kind: "rollback"; readonly label: string; readonly confirmLabel: "回退"; readonly confirm: string }
-  /** 查看的正是当前启用版本 →「停用当前链路」。 */
+  /** 查看的正是当前启用版本 →「停用当前预设」。 */
   | { readonly kind: "deactivate"; readonly label: string; readonly confirmLabel: string; readonly confirm: string };
 
 /** 导图视图（正在看什么）的显示决策：三区同构＋组装流＋输出象征块。 */
@@ -375,7 +375,7 @@ export function buildMakingMapView(
       label: `回退到「${chain.name}·第${version.index}版」`,
       confirmLabel: "回退",
       confirm:
-        `回退到「${chain.name}·第${version.index}版」，替换当前第${rollback.activeIndex}版；较新版本及试问证据保留，所有作品的下一轮提问开始使用回退后的版本。` + zeroCardNote,
+        `回退到「${chain.name}·第${version.index}版」，替换当前第${rollback.activeIndex}版；较新版本及试问证据保留，所有项目的下一轮提问开始使用回退后的版本。` + zeroCardNote,
     };
   } else {
     primaryAction = {
@@ -383,8 +383,8 @@ export function buildMakingMapView(
       label: `启用「${chain.name}·第${version.index}版」`,
       confirmLabel: "启用",
       confirm: (resolvedActive !== null
-        ? `启用「${chain.name}·第${version.index}版」，替换当前「${resolvedActive.chain.name}·第${resolvedActive.version.index}版」；所有作品的下一轮提问开始使用。`
-        : `启用「${chain.name}·第${version.index}版」；所有作品的下一轮提问开始使用。`) + zeroCardNote,
+        ? `启用「${chain.name}·第${version.index}版」，替换当前「${resolvedActive.chain.name}·第${resolvedActive.version.index}版」；所有项目的下一轮提问开始使用。`
+        : `启用「${chain.name}·第${version.index}版」；所有项目的下一轮提问开始使用。`) + zeroCardNote,
     };
   }
 
@@ -417,7 +417,7 @@ export function buildMakingMapView(
         cardCountLabel: `· ${requirementCards.length} 张卡`,
         cards: requirementCards.map((card) => ({ cardId: card.id, title: card.title })),
         // 空态说明限定要求类（纯姿态版本允许：姿态组有卡时这里的「还没有」只指要求卡）。
-        emptyNote: "这个版本还没有回应要求。可以在制作对话里口述要求，让助手起草。",
+        emptyNote: "这个版本还没有回应要求。可以在调整对话里口述要求，让助手起草。",
       },
       postureGroup: {
         slotTitle: "回应风格",
@@ -576,7 +576,7 @@ export function buildMakingDetail(
         ? `${[...requirementCards, ...postureCards].map((card) => card.title).join("、")}。`
         : "这个版本还没有卡片。",
       quickHelp: null,
-      quickNote: "通过制作对话调整卡片或添加回应要求／回应风格。选择具体卡片后查看它的完整详情。",
+      quickNote: "通过调整对话修改卡片或添加回应要求／回应风格。选择具体卡片后查看它的完整详情。",
       hasFullDetail: false,
       eyebrow: null,
       card: null,
@@ -627,7 +627,7 @@ export function buildMakingDetail(
       title: "回应风格 · 添加回应风格",
       quickMeta: null,
       quickSummary: "在回应风格中加入一张卡（每版本可多张）。",
-      quickHelp: "通过制作对话描述你希望 AI 以什么姿态出场；导图不直接编辑。",
+      quickHelp: "通过调整对话描述你希望 AI 以什么姿态出场；导图不直接编辑。",
       quickNote: null,
       hasFullDetail: false,
       eyebrow: null,
@@ -643,7 +643,7 @@ export function buildMakingDetail(
     title: "回应要求 · 添加回应要求",
     quickMeta: null,
     quickSummary: "在回应要求中加入一张卡。",
-    quickHelp: "通过制作对话说明你希望增加什么要求；导图不直接编辑。",
+    quickHelp: "通过调整对话说明你希望增加什么要求；导图不直接编辑。",
     quickNote: null,
     hasFullDetail: false,
     eyebrow: null,
@@ -658,8 +658,8 @@ export function buildMakingDetail(
 export function makingTransferPrefill(action: MakingDetailActionView): string {
   if (action.cardTitle !== null) {
     return action.action === "modify"
-      ? `请制作助手修改「${action.cardTitle}」：`
-      : `请制作助手删除「${action.cardTitle}」：`;
+      ? `请提示词助手修改「${action.cardTitle}」：`
+      : `请提示词助手删除「${action.cardTitle}」：`;
   }
   return `${action.label}：`;
 }
@@ -743,12 +743,12 @@ export function buildCardPanelView(
 export function describeChainDeletion(chain: Chain): string {
   const versionCount = chain.versions.length;
   return (
-    `删除链路「${chain.name}」？其 ${versionCount} 个版本与全部试问证据将被删除，不可恢复；` +
+    `删除预设「${chain.name}」？其 ${versionCount} 个版本与全部试问证据将被删除，不可恢复；` +
     "作品正文与日常讨论不受影响。"
   );
 }
 
-/** 「正在制作」标题的制作对象文字（null＝未选择）。 */
+/** 「正在调整」标题的调整对象文字（null＝未选择）。 */
 export function makingObjectLabel(chain: Chain | null): string {
   return chain?.name ?? "未选择";
 }

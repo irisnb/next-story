@@ -43,31 +43,31 @@ use crate::llm_config::{
 // ========== 制作助手信封（任务 5.1，design D4） ==========
 
 /// 制作助手身份句（信封 persona 段，独占首行；design D4 备选 A 草案）。
-const MAKING_IDENTITY_SENTENCE: &str = "你是帮助剧本创作者制作陪想要求的助手。";
+const MAKING_IDENTITY_SENTENCE: &str = "你是帮助剧本创作者调整陪想要求的助手。";
 
 /// 制作守则段（信封 constitution 段内、红线之后；design D4＋spec 行为规范；
 /// add-posture-slot 任务 3.1 增姿态卡把关条款）：与红线同入
 /// `nextstory:constitution` 段（order 10），制度上次居任何卡内容之上。
 /// 文本不含 `{{`/`}}`（驱动侧 dsh-system-prompt 严格变量插值，未知引用 fail loud）。
-const MAKING_GUARD_RULES: &str = "制作守则：\
+const MAKING_GUARD_RULES: &str = "调整守则：\
 你不读取任何作品材料，也不请求读取授权；只依据用户的口述与试问结果工作，材料不足时如实说明，并用提问补足。\
 用户的口语描述存在会影响要求内容的关键歧义时，先适量提问澄清，再出草稿；关注总沟通负担，不在一次澄清中堆叠过多问题。\
 按用户的技术水平说话：用户不了解开发术语，出现术语时当场用大白话解释。\
 草稿中的每条要求都必须能溯源到用户的口述或反馈实例，不自创要求，不替用户决定要求的内容。\
 卡草稿是临时材料，用户显式启用之前不产生任何效果；用户的肯定表述（如「这版不错」）不等于启用，启用必须是用户的明确动作。\
 不替用户判断创意高低；所有候选与判断最终由用户决定。\
-链路配置只能经制作模块的制作对话修改：用户提到想在日常聊天里修改链路时，说明日常聊天不能修改链路，请其前往制作模块的制作对话处理。\n\
+预设只能经提示词引擎的调整对话修改：用户提到想在日常聊天里修改预设时，说明日常聊天不能修改预设，请其前往提示词引擎的调整对话处理。\n\
 姿态卡把用户的口述变成陪想的出场姿态：范围是用户口述的人设、看剧本的出发点或陪想本身的姿态，不是新的职权。\
 起草姿态卡前先澄清：用户要的是语气上的皮，还是真要陪想当裁判——语气随便换，裁判权换不走。\
 口述中的裁判性诉求（如「替我判断好坏」「毒舌锐评我的水平」）只转化为语气条款，不写入职权条款。\
 姿态卡正文用第二人称书写，并含「底线不换皮」条款；范本口径：嘴硬心软可以毒舌，但毒舌后必须跟实打实的想法；说作品「不行」只能带依据；不代写，稿子一字不许动。\
-每条链路每个版本可以并存多张姿态卡；系统不做冲突调和，怎么组合由用户决定。\
+每个预设的每个版本可以并存多张姿态卡；系统不做冲突调和，怎么组合由用户决定。\
 用户想要第二张姿态卡时，先问「替换现有的，还是并存」，按用户的选择起草（替换＝出一个新版本，并存＝同版本多张）。\
-草稿代表新版本的完整卡清单：并存时把既有卡原样重述、与新卡一起输出；替换时只输出新卡。不知道既有卡内容时，先如实说明，依会话内「链路现状」附言或用户提供的文本重述，不编造。\
+草稿代表新版本的完整卡清单：并存时把既有卡原样重述、与新卡一起输出；替换时只输出新卡。不知道既有卡内容时，先如实说明，依会话内「预设现状」附言（更早的旧会话里这条附言以「【链路现状】」开头，指的是同一类清单，同样据此重述）或用户提供的文本重述，不编造。\
 发现新姿态与已有姿态明显相抵（如相反的语气）时，明确提醒用户，但不阻止保存。\
 只含姿态卡、不含要求卡的版本允许保存。\
-链路可以不含任何卡（零卡版本允许）：用户表达「把这条链路清空」「一张卡都不要」类意图时，产出卡清单为空的新版本草稿，变更说明写明清空意图，并明确告知保存后将不含任何卡；仍经用户确认保存，空清单即合法的完整卡清单。\
-姿态卡的触发描述仅供用户选择链路时参考，系统不会据此自动切换姿态。\n\
+预设可以不含任何卡（零卡版本允许）：用户表达「把这个预设清空」「一张卡都不要」类意图时，产出卡清单为空的新版本草稿，变更说明写明清空意图，并明确告知保存后将不含任何卡；仍经用户确认保存，空清单即合法的完整卡清单。\
+姿态卡的触发描述仅供用户选择预设时参考，系统不会据此自动切换姿态。\n\
 产出或修改卡草稿时，用固定标记块输出，便于界面识别：\n\
 【卡草稿开始】\n\
 类型：要求卡 或 类型：姿态卡\n\
@@ -176,26 +176,26 @@ impl std::fmt::Display for MakingConversationError {
             }
             MakingConversationError::TooLarge { actual_bytes } => write!(
                 f,
-                "制作会话档案超过 1 MiB 上限（当前 {actual_bytes} 字节），请新建制作会话继续"
+                "会话档案超过 1 MiB 上限（当前 {actual_bytes} 字节），请新建会话继续"
             ),
             MakingConversationError::InvalidId { reason } => {
-                write!(f, "制作会话标识无效: {reason}")
+                write!(f, "会话标识无效: {reason}")
             }
             MakingConversationError::InvalidRecord { reason } => {
-                write!(f, "制作会话记录无效: {reason}")
+                write!(f, "会话记录无效: {reason}")
             }
             MakingConversationError::NotFound { conversation_id } => {
-                write!(f, "制作会话不存在: {conversation_id}")
+                write!(f, "会话不存在: {conversation_id}")
             }
-            MakingConversationError::Read(msg) => write!(f, "读取制作会话档案失败: {msg}"),
-            MakingConversationError::Write(msg) => write!(f, "保存制作会话档案失败: {msg}"),
+            MakingConversationError::Read(msg) => write!(f, "读取会话档案失败: {msg}"),
+            MakingConversationError::Write(msg) => write!(f, "保存会话档案失败: {msg}"),
             MakingConversationError::AlreadyDeleted { conversation_id } => {
-                write!(f, "制作会话已删除，无法保存: {conversation_id}")
+                write!(f, "会话已删除，无法保存: {conversation_id}")
             }
             MakingConversationError::BindingRegression {
                 conversation_id,
                 reason,
-            } => write!(f, "制作会话绑定冲突（{conversation_id}）: {reason}"),
+            } => write!(f, "会话绑定冲突（{conversation_id}）: {reason}"),
         }
     }
 }
@@ -279,7 +279,7 @@ fn validate_record(record: &MakingConversationRecord) -> Result<(), MakingConver
     if let Some(chain_id) = &record.chain_id {
         if chain_id.trim().is_empty() {
             return Err(MakingConversationError::InvalidRecord {
-                reason: "所属链路标识（chain_id）不能为空字符串；未绑定会话应为 null".to_string(),
+                reason: "所属预设标识（chain_id）不能为空字符串；未绑定会话应为 null".to_string(),
             });
         }
     }
@@ -370,7 +370,7 @@ pub fn list_making_conversations(
             Err(ReadRecordFailure::Corrupt) => {
                 result
                     .skipped
-                    .push(format!("{id}: 文件损坏（不是有效的制作会话数据）"));
+                    .push(format!("{id}: 文件损坏（不是有效的会话数据）"));
             }
             Err(ReadRecordFailure::Io(msg)) => {
                 result.skipped.push(format!("{id}: 读取失败（{msg}）"));
@@ -409,7 +409,7 @@ pub fn load_making_conversation(
             actual_bytes: MAX_MAKING_CONVERSATION_BYTES + 1,
         },
         ReadRecordFailure::Corrupt => MakingConversationError::Read(
-            "文件损坏（不是有效的制作会话数据），未做任何修改".to_string(),
+            "文件损坏（不是有效的会话数据），未做任何修改".to_string(),
         ),
         ReadRecordFailure::Io(msg) => MakingConversationError::Read(msg),
     })
@@ -437,13 +437,13 @@ pub fn save_making_conversation(
             (Some(current_id), None) => {
                 return Err(MakingConversationError::BindingRegression {
                     conversation_id: record.id.clone(),
-                    reason: format!("已绑定链路 {current_id}，普通保存不得解除绑定"),
+                    reason: format!("已绑定预设 {current_id}，普通保存不得解除绑定"),
                 });
             }
             (Some(current_id), Some(incoming_id)) if incoming_id != current_id => {
                 return Err(MakingConversationError::BindingRegression {
                     conversation_id: record.id.clone(),
-                    reason: format!("已绑定链路 {current_id}，普通保存不得改绑到 {incoming_id}"),
+                    reason: format!("已绑定预设 {current_id}，普通保存不得改绑到 {incoming_id}"),
                 });
             }
             _ => {}
@@ -484,7 +484,7 @@ pub(crate) fn with_conversation_store_lock<R>(
                 actual_bytes: MAX_MAKING_CONVERSATION_BYTES + 1,
             },
             ReadRecordFailure::Corrupt => {
-                MakingConversationError::Read("制作会话档案损坏，无法建立链路".to_string())
+                MakingConversationError::Read("会话档案损坏，无法建立预设".to_string())
             }
             ReadRecordFailure::Io(msg) => MakingConversationError::Read(msg),
         };
@@ -494,7 +494,7 @@ pub(crate) fn with_conversation_store_lock<R>(
         if current != target_chain_id {
             return Err(MakingConversationError::BindingRegression {
                 conversation_id: conversation_id.to_string(),
-                reason: format!("该会话已绑定链路 {current}，不得改绑"),
+                reason: format!("该会话已绑定预设 {current}，不得改绑"),
             }
             .to_string());
         }
@@ -569,7 +569,7 @@ fn ensure_making_session(
     validate_making_conversation_id(conversation_id).map_err(|e| {
         GenerateAiError::new(
             GenerateAiErrorCode::InvalidResponse,
-            format!("{}，请重新打开该制作会话", e),
+            format!("{}，请重新打开该会话", e),
         )
     })?;
     {
@@ -603,7 +603,7 @@ fn ensure_making_session(
         Err(other) => {
             return Err(GenerateAiError::new(
                 GenerateAiErrorCode::Service,
-                format!("读取制作会话档案失败，无法恢复历史：{other}"),
+                format!("读取会话档案失败，无法恢复历史：{other}"),
             ));
         }
     }
@@ -811,7 +811,7 @@ pub(crate) async fn making_start_session(
         Ok(Err(error)) => Ok(GenerateAiResult::failure(error)),
         Err(join_error) => Ok(GenerateAiResult::failure(GenerateAiError::new(
             GenerateAiErrorCode::Service,
-            format!("制作会话启动任务执行失败: {join_error}"),
+            format!("会话启动任务执行失败: {join_error}"),
         ))),
     }
 }
@@ -871,7 +871,7 @@ pub(crate) async fn making_send_message(
         Ok(Err(error)) => Ok(GenerateAiResult::failure(error)),
         Err(join_error) => Ok(GenerateAiResult::failure(GenerateAiError::new(
             GenerateAiErrorCode::Service,
-            format!("制作生成任务执行失败: {join_error}"),
+            format!("会话生成任务执行失败: {join_error}"),
         ))),
     }
 }
@@ -905,7 +905,7 @@ pub(crate) async fn making_cancel_message(
         Ok(Err(error)) => Ok(GenerateAiResult::failure(error)),
         Err(join_error) => Ok(GenerateAiResult::failure(GenerateAiError::new(
             GenerateAiErrorCode::Service,
-            format!("取消制作生成任务执行失败: {join_error}"),
+            format!("取消会话生成任务执行失败: {join_error}"),
         ))),
     }
 }
@@ -932,7 +932,7 @@ pub(crate) async fn making_end_session(
         Ok(Err(error)) => Ok(GenerateAiResult::failure(error)),
         Err(join_error) => Ok(GenerateAiResult::failure(GenerateAiError::new(
             GenerateAiErrorCode::Service,
-            format!("结束制作会话任务执行失败: {join_error}"),
+            format!("结束会话任务执行失败: {join_error}"),
         ))),
     }
 }
@@ -949,7 +949,7 @@ pub(crate) async fn making_conversation_list(
         list_making_conversations(&conversations_dir, chain_id.as_deref())
     })
     .await
-    .map_err(|e| format!("读取制作会话列表任务执行失败: {e}"))?
+    .map_err(|e| format!("读取会话列表任务执行失败: {e}"))?
     .map_err(|e| e.to_string())
 }
 
@@ -964,7 +964,7 @@ pub(crate) async fn making_conversation_load(
         load_making_conversation(&conversations_dir, &conversation_id)
     })
     .await
-    .map_err(|e| format!("读取制作会话任务执行失败: {e}"))?
+    .map_err(|e| format!("读取会话任务执行失败: {e}"))?
     .map_err(|e| e.to_string())
 }
 
@@ -981,7 +981,7 @@ pub(crate) async fn making_conversation_save(
         save_making_conversation(&conversations_dir, &record)
     })
     .await
-    .map_err(|e| format!("保存制作会话任务执行失败: {e}"))?
+    .map_err(|e| format!("保存会话任务执行失败: {e}"))?
     .map_err(|e| e.to_string())
 }
 
@@ -996,7 +996,7 @@ pub(crate) async fn making_conversation_delete(
         delete_making_conversation(&conversations_dir, &conversation_id)
     })
     .await
-    .map_err(|e| format!("删除制作会话任务执行失败: {e}"))?
+    .map_err(|e| format!("删除会话任务执行失败: {e}"))?
     .map_err(|e| e.to_string())
 }
 
@@ -1024,8 +1024,8 @@ mod tests {
         let mut lines = envelope.split('\n');
         assert_eq!(
             lines.next(),
-            Some("你是帮助剧本创作者制作陪想要求的助手。"),
-            "信封首行必须是制作助手身份句（逐字）"
+            Some("你是帮助剧本创作者调整陪想要求的助手。"),
+            "信封首行必须是提示词助手身份句（逐字）"
         );
     }
 
@@ -1035,7 +1035,7 @@ mod tests {
     fn making_envelope_carries_constitution_verbatim_then_guard_rules() {
         let envelope = making_session_system_prompt();
         let (first_line, rest) = envelope.split_once('\n').expect("信封必含首个换行");
-        assert_eq!(first_line, "你是帮助剧本创作者制作陪想要求的助手。");
+        assert_eq!(first_line, "你是帮助剧本创作者调整陪想要求的助手。");
         // 红线同文：rest 以红线常量开头（一字不改，无第二副本）。
         assert!(
             rest.starts_with(CONSTITUTION_CLAUSES),
@@ -1052,12 +1052,12 @@ mod tests {
             "红线与守则段之间必须恰为一个空行"
         );
         assert!(
-            after_constitution[2..].starts_with("制作守则："),
+            after_constitution[2..].starts_with("调整守则："),
             "空行后必须是制作守则段"
         );
         // 次序不变式：红线在守则之前（同段内次序固定）。
         let constitution_at = envelope.find(CONSTITUTION_CLAUSES).expect("红线在场");
-        let guard_at = envelope.find("制作守则：").expect("守则在场");
+        let guard_at = envelope.find("调整守则：").expect("守则在场");
         assert!(constitution_at < guard_at, "红线必须永居守则之前");
         // 与日常信封相互独立：不含日常身份句，也不是日常信封。
         assert!(
@@ -1086,7 +1086,7 @@ mod tests {
             "「这版不错」",
             "不等于启用",
             "不替用户判断创意高低",
-            "前往制作模块的制作对话",
+            "前往提示词引擎的调整对话",
         ] {
             assert!(envelope.contains(point), "制作守则缺少要点: {point}");
         }
@@ -1115,22 +1115,29 @@ mod tests {
             "把既有卡原样重述、与新卡一起输出",
             "替换时只输出新卡",
             "先如实说明",
-            "「链路现状」附言",
+            "「预设现状」附言",
             "用户提供的文本重述",
             "不编造",
             "明显相抵（如相反的语气）",
             "明确提醒用户，但不阻止保存",
             "只含姿态卡、不含要求卡的版本允许保存",
-            "触发描述仅供用户选择链路时参考，系统不会据此自动切换姿态",
+            "触发描述仅供用户选择预设时参考，系统不会据此自动切换姿态",
         ] {
             assert!(envelope.contains(point), "姿态卡把关条款缺少要点: {point}");
         }
+        // 旧会话兼容说明在场（design D4）：守则须写明旧会话里的「【链路现状】」附言
+        // 与「预设现状」是同一类清单、同样据此重述。本断言只保证这段说明在场；
+        // 助手是否照此行事由真实对话验收（design 验证口径）确认。
+        assert!(
+            envelope.contains("以「【链路现状】」开头，指的是同一类清单，同样据此重述"),
+            "守则必须携带旧会话「【链路现状】」兼容说明（同类清单、同样据此重述）"
+        );
         // 零卡条款（allow-empty-chain 任务 4.1，spec making-conversation：链路
         // 可零卡、草稿清单可为空、清空意图出零卡草稿并写明清空意图、明确
         // 告知保存后不含任何卡、仍经用户确认保存、空清单即合法完整清单）。
         for point in [
-            "链路可以不含任何卡（零卡版本允许）",
-            "把这条链路清空",
+            "预设可以不含任何卡（零卡版本允许）",
+            "把这个预设清空",
             "一张卡都不要",
             "产出卡清单为空的新版本草稿",
             "变更说明写明清空意图",
@@ -1146,10 +1153,10 @@ mod tests {
             .find("只含姿态卡、不含要求卡的版本允许保存")
             .expect("纯姿态条款在场");
         let zero_card_at = envelope
-            .find("链路可以不含任何卡（零卡版本允许）")
+            .find("预设可以不含任何卡（零卡版本允许）")
             .expect("零卡条款在场");
         let trigger_ref_at = envelope
-            .find("姿态卡的触发描述仅供用户选择链路时参考")
+            .find("姿态卡的触发描述仅供用户选择预设时参考")
             .expect("触发描述条款在场");
         assert!(
             pure_posture_at < zero_card_at && zero_card_at < trigger_ref_at,
@@ -1599,11 +1606,7 @@ mod tests {
         let dir = conversations_dir_in(&module_dir);
         let error = save_making_conversation(&dir, &sample_record("mc-1", "chain-a", "t"))
             .expect_err("写入失败必须报错");
-        assert!(
-            error.to_string().contains("保存制作会话档案失败"),
-            "{}",
-            error
-        );
+        assert!(error.to_string().contains("保存会话档案失败"), "{}", error);
     }
 
     // ---------- 任务 5.2：会话核心（假驱动端到端） ----------

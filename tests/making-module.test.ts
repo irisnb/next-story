@@ -159,7 +159,7 @@ test("status view distinguishes enabled with cards, zero-card enabled, and idle"
     null,
   );
   assert.equal(active.kind, "active");
-  assert.equal((active as { label: string }).label, "当前链路：情节探索·第1版");
+  assert.equal((active as { label: string }).label, "当前预设：情节探索·第1版");
 
   // 口径二：启用零卡版本——明示「（未附加自定义）」，不与停用态混淆。
   const empty = chain("空链路", [version(1, [])]);
@@ -168,12 +168,12 @@ test("status view distinguishes enabled with cards, zero-card enabled, and idle"
     null,
   );
   assert.equal(zeroCard.kind, "active");
-  assert.equal((zeroCard as { label: string }).label, "当前链路：空链路·第1版（未附加自定义）");
+  assert.equal((zeroCard as { label: string }).label, "当前预设：空链路·第1版（未附加自定义）");
 
   // 口径三：未启用——文案不变。
   const idle = buildMakingStatusView(library([empty]), null);
   assert.equal(idle.kind, "idle");
-  assert.equal((idle as { label: string }).label, "当前未启用链路，使用日常陪想");
+  assert.equal((idle as { label: string }).label, "当前未启用预设，使用日常陪想");
 });
 
 test("version operations form two rows with a single stateful primary button", () => {
@@ -253,11 +253,11 @@ test("status view reflects the global active pointer and degrades honestly", () 
     null,
   );
   assert.equal(active.kind, "active");
-  assert.match((active as { label: string }).label, /^当前链路：情节探索·第3版$/);
+  assert.match((active as { label: string }).label, /^当前预设：情节探索·第3版$/);
 
   const idle = buildMakingStatusView(library([chainA]), null);
   assert.equal(idle.kind, "idle");
-  assert.equal((idle as { label: string }).label, "当前未启用链路，使用日常陪想");
+  assert.equal((idle as { label: string }).label, "当前未启用预设，使用日常陪想");
 
   const failed = buildMakingStatusView(null, "chains.json 损坏");
   assert.equal(failed.kind, "error");
@@ -384,7 +384,7 @@ test("map view lists multiple posture cards side by side with honest counts", ()
   assert.equal(zone.quickSummary, "反差与反转、傲娇搭档、吐槽视角、冷面旁观。");
   assert.deepEqual(
     zone.actions!.map((action) => action.label),
-    ["请制作助手添加回应要求", "请制作助手添加回应风格"],
+    ["请提示词助手添加回应要求", "请提示词助手添加回应风格"],
   );
 });
 
@@ -401,10 +401,10 @@ test("map view separates draft viewing from the active version with concrete wor
   assert.equal(activeView.title, "正在查看：情节探索·第3版");
   assert.equal(activeView.stateLabel, "当前启用版本");
   assert.equal(activeView.primaryAction.kind, "deactivate", "查看启用版本时主按钮＝停用");
-  assert.equal(activeView.primaryAction.label, "停用当前链路");
+  assert.equal(activeView.primaryAction.label, "停用当前预设");
   assert.equal(
     activeView.primaryAction.confirm,
-    "停用当前链路？从下一轮提问开始回到日常陪想；链路、版本与试问档案全部保留。",
+    "停用当前预设？从下一轮提问开始回到日常陪想；预设、版本与试问档案全部保留。",
   );
   assert.equal(activeView.isActiveVersion, true);
 
@@ -418,7 +418,7 @@ test("map view separates draft viewing from the active version with concrete wor
   assert.equal(draftView.primaryAction.confirmLabel, "启用");
   assert.equal(
     draftView.primaryAction.confirm,
-    "启用「情节探索·第4版」，替换当前「情节探索·第3版」；所有作品的下一轮提问开始使用。",
+    "启用「情节探索·第4版」，替换当前「情节探索·第3版」；所有项目的下一轮提问开始使用。",
   );
   assert.equal(draftView.isRollback, false);
 
@@ -447,7 +447,7 @@ test("enable wording states first-time activation without a replacement target",
   assert.equal(view.primaryAction.label, "启用「对话打磨·第1版」");
   assert.equal(
     view.primaryAction.confirm,
-    "启用「对话打磨·第1版」；所有作品的下一轮提问开始使用。",
+    "启用「对话打磨·第1版」；所有项目的下一轮提问开始使用。",
   );
 });
 
@@ -464,7 +464,7 @@ test("zero-card versions keep enable and rollback entries with zero-card effect 
   assert.equal(view.primaryAction.label, "启用「空链路·第2版」");
   assert.equal(
     view.primaryAction.confirm,
-    "启用「空链路·第2版」，替换当前「空链路·第1版」；所有作品的下一轮提问开始使用。该版本不含任何卡，启用后不附加自定义内容。",
+    "启用「空链路·第2版」，替换当前「空链路·第1版」；所有项目的下一轮提问开始使用。该版本不含任何卡，启用后不附加自定义内容。",
   );
   assert.equal(view.isRollback, false);
 
@@ -495,7 +495,7 @@ test("zero-card versions keep enable and rollback entries with zero-card effect 
   )!;
   assert.equal(
     plain.primaryAction.confirm,
-    "启用「有卡·第2版」，替换当前「有卡·第1版」；所有作品的下一轮提问开始使用。",
+    "启用「有卡·第2版」，替换当前「有卡·第1版」；所有项目的下一轮提问开始使用。",
   );
 });
 
@@ -586,7 +586,7 @@ test("detail model unifies the three clickable sources with per-source operabili
   assert.equal(card.card!.howTo, "正文", "怎么做＝完整正文");
   assert.deepEqual(
     card.actions!.map((action) => action.label),
-    ["请制作助手修改", "删除卡片", "请制作助手添加回应要求"],
+    ["请提示词助手修改", "删除卡片", "请提示词助手添加回应要求"],
   );
   assert.equal(card.actions![0].cardTitle, "反差与反转");
   assert.equal(card.actions![2].cardTitle, null, "添加落在插槽层");
@@ -626,7 +626,7 @@ test("detail model unifies the three clickable sources with per-source operabili
   // 无姿态卡时：区级「添加」明确两类目标（要求卡＋姿态卡）。
   assert.deepEqual(
     zone.actions!.map((action) => action.label),
-    ["请制作助手添加回应要求", "请制作助手添加回应风格"],
+    ["请提示词助手添加回应要求", "请提示词助手添加回应风格"],
   );
 
   const add = buildMakingDetail(data, chainA.id, v3.id, { kind: "add-card" })!;
@@ -640,7 +640,7 @@ test("detail model unifies the three clickable sources with per-source operabili
   assert.equal(addPosture.quickSummary, "在回应风格中加入一张卡（每版本可多张）。");
   assert.deepEqual(
     addPosture.actions!.map((action) => action.label),
-    ["请制作助手添加回应风格"],
+    ["请提示词助手添加回应风格"],
   );
 
   // 来源失效（卡片不存在）：诚实返回 null。
@@ -663,7 +663,7 @@ test("posture card detail names its slot and omits the posture add entry", () =>
   // 已有姿态卡：卡片详情不提供「添加」入口（修改／删除照常，均转制作对话）。
   assert.deepEqual(
     detail.actions!.map((action) => action.label),
-    ["请制作助手修改", "删除卡片"],
+    ["请提示词助手修改", "删除卡片"],
   );
   assert.equal(detail.actions![0].cardTitle, "傲娇搭档");
 
@@ -672,39 +672,39 @@ test("posture card detail names its slot and omits the posture add entry", () =>
   assert.equal(zone.quickMeta, "回应要求 · 1 张卡；回应风格 · 1 张卡");
   assert.deepEqual(
     zone.actions!.map((action) => action.label),
-    ["请制作助手添加回应要求", "请制作助手添加回应风格"],
+    ["请提示词助手添加回应要求", "请提示词助手添加回应风格"],
   );
 });
 
 test("detail transfer prefill names the action and the target card", () => {
   assert.equal(
-    makingTransferPrefill({ action: "modify", label: "请制作助手修改", cardTitle: "反差与反转" }),
-    "请制作助手修改「反差与反转」：",
+    makingTransferPrefill({ action: "modify", label: "请提示词助手修改", cardTitle: "反差与反转" }),
+    "请提示词助手修改「反差与反转」：",
   );
   assert.equal(
-    makingTransferPrefill({ action: "delete", label: "请制作助手删除", cardTitle: "反差与反转" }),
-    "请制作助手删除「反差与反转」：",
+    makingTransferPrefill({ action: "delete", label: "请提示词助手删除", cardTitle: "反差与反转" }),
+    "请提示词助手删除「反差与反转」：",
   );
   assert.equal(
-    makingTransferPrefill({ action: "add", label: "请制作助手添加回应要求", cardTitle: null }),
-    "请制作助手添加回应要求：",
+    makingTransferPrefill({ action: "add", label: "请提示词助手添加回应要求", cardTitle: null }),
+    "请提示词助手添加回应要求：",
   );
   // 「添加」明确目标卡类型：姿态类入口的预填写明姿态卡。
   assert.equal(
-    makingTransferPrefill({ action: "add", label: "请制作助手添加回应风格", cardTitle: null }),
-    "请制作助手添加回应风格：",
+    makingTransferPrefill({ action: "add", label: "请提示词助手添加回应风格", cardTitle: null }),
+    "请提示词助手添加回应风格：",
   );
   // 姿态卡的修改／删除照常点名目标卡。
   assert.equal(
-    makingTransferPrefill({ action: "modify", label: "请制作助手修改", cardTitle: "傲娇搭档" }),
-    "请制作助手修改「傲娇搭档」：",
+    makingTransferPrefill({ action: "modify", label: "请提示词助手修改", cardTitle: "傲娇搭档" }),
+    "请提示词助手修改「傲娇搭档」：",
   );
 });
 
 test("chain deletion wording states scope and irreversibility", () => {
   const chainA = chain("情节探索", [version(1, [{ title: "卡", trigger: "适用：x" }])]);
   const message = describeChainDeletion(chainA);
-  assert.match(message, /删除链路「情节探索」\？/);
+  assert.match(message, /删除预设「情节探索」\？/);
   assert.match(message, /1 个版本与全部试问证据将被删除，不可恢复/);
   assert.match(message, /作品正文与日常讨论不受影响/);
 });
@@ -743,8 +743,8 @@ test("material view maps chain rounds by turn index with the locked field shape"
   ]))!;
   assert.equal(view.unavailable, false);
   assert.equal(view.rounds.length, 2);
-  assert.equal(view.rounds[0].chainLabel, "本轮链路：情节探索·第3版");
-  assert.equal(view.rounds[1].chainLabel, "本轮链路：情节探索·第4版");
+  assert.equal(view.rounds[0].chainLabel, "本轮预设：情节探索·第3版");
+  assert.equal(view.rounds[1].chainLabel, "本轮预设：情节探索·第4版");
   // 材料出处行不受链路行影响（同构并存）。
   assert.equal(view.rounds[0].sources.length, 1);
 });
@@ -773,7 +773,7 @@ test("material view keeps a chain-only round visible without inventing sources",
   const labels = view.rounds.map((round) => round.roundLabel);
   assert.deepEqual(labels, ["首轮", "第 1 轮", "第 2 轮"], "纯链路轮次也进入分轮视图");
   const chainOnly = view.rounds[2];
-  assert.equal(chainOnly.chainLabel, "本轮链路：情节探索·第3版");
+  assert.equal(chainOnly.chainLabel, "本轮预设：情节探索·第3版");
   assert.equal(chainOnly.sources.length, 0, "不虚构材料出处");
 });
 
@@ -792,8 +792,8 @@ test("material view treats missing or true has_cards as with-cards (legacy archi
     { turn_index: 0, chain_id: "chain-1", chain_name: "情节探索", version_index: 3 },
     { turn_index: 1, chain_id: "chain-1", chain_name: "情节探索", version_index: 4, has_cards: true },
   ]))!;
-  assert.equal(view.rounds[0].chainLabel, "本轮链路：情节探索·第3版");
-  assert.equal(view.rounds[1].chainLabel, "本轮链路：情节探索·第4版");
+  assert.equal(view.rounds[0].chainLabel, "本轮预设：情节探索·第3版");
+  assert.equal(view.rounds[1].chainLabel, "本轮预设：情节探索·第4版");
 });
 
 // ========== DOM 契约（真实 index.html） ==========
@@ -939,7 +939,7 @@ class FakeChainStore {
         }
         case "chain_save_version": {
           const target = this.data.chains.find((item) => item.id === args?.chainId);
-          if (!target) throw new Error("链路不存在");
+          if (!target) throw new Error("预设不存在");
           const saved: ChainVersion = {
             id: nextId("version"), index: target.versions.length + 1,
             created_at: "2026-10-10T00:00:00Z", change_note: String(args?.changeNote), trials: [],
@@ -1045,19 +1045,19 @@ test("status bar tracks the global active chain and ignores browsing", async () 
     const idle = makingElement(fixture, "making-status-idle");
     assert.equal(active.classList.contains("hidden"), false);
     assert.equal(idle.classList.contains("hidden"), true);
-    assert.match(makingElement(fixture, "making-status-text").textContent ?? "", /当前链路：情节探索·第3版/);
+    assert.match(makingElement(fixture, "making-status-text").textContent ?? "", /当前预设：情节探索·第3版/);
 
     fixture.controller.setMakingObject(chainA.id);
-    assert.match(fixture.document.querySelector(`[data-chain-id="${chainA.id}"]`)?.textContent ?? "", /正在制作/);
+    assert.match(fixture.document.querySelector(`[data-chain-id="${chainA.id}"]`)?.textContent ?? "", /正在调整/);
 
     // 浏览另一条链路：导图标题变化，状态条不变（三态分离）。
     await browseChain(fixture, chainB.id);
     assert.match(makingElement(fixture, "making-inspector-title").textContent ?? "", /正在查看：对话打磨·第1版/);
     assert.equal(makingElement(fixture, "making-inspector-state").textContent, "尚未启用");
     assert.match(fixture.document.querySelector(`[data-chain-id="${chainB.id}"]`)?.textContent ?? "", /正在查看/);
-    assert.doesNotMatch(fixture.document.querySelector(`[data-chain-id="${chainB.id}"]`)?.textContent ?? "", /正在制作|已启用/);
-    assert.match(fixture.document.querySelector(`[data-chain-id="${chainA.id}"]`)?.textContent ?? "", /正在制作.*已启用/);
-    assert.match(makingElement(fixture, "making-status-text").textContent ?? "", /当前链路：情节探索·第3版/);
+    assert.doesNotMatch(fixture.document.querySelector(`[data-chain-id="${chainB.id}"]`)?.textContent ?? "", /正在调整|已启用/);
+    assert.match(fixture.document.querySelector(`[data-chain-id="${chainA.id}"]`)?.textContent ?? "", /正在调整.*已启用/);
+    assert.match(makingElement(fixture, "making-status-text").textContent ?? "", /当前预设：情节探索·第3版/);
   } finally {
     fixture.restore();
   }
@@ -1070,8 +1070,8 @@ test("zero-card active version shows the honest suffix in status bar and using l
     await browseChain(fixture, empty.id);
     // 状态条（任务 3.1）：启用零卡版本明示「（未附加自定义）」，不与停用态混淆。
     assert.equal(makingElement(fixture, "making-status-active").classList.contains("hidden"), false);
-    assert.equal(makingElement(fixture, "making-status-text").textContent, "当前链路：空链路·第1版（未附加自定义）");
-    // 消费端 using 行：只剥「当前链路：」前缀换「正在使用：」，后缀既不剥也不重复加。
+    assert.equal(makingElement(fixture, "making-status-text").textContent, "当前预设：空链路·第1版（未附加自定义）");
+    // 消费端 using 行：只剥「当前预设：」前缀换「正在使用：」，后缀既不剥也不重复加。
     const usingLabel = fixture.document.querySelector<HTMLElement>(".making-version-using");
     assert.equal(usingLabel?.textContent, "正在使用：空链路·第1版（未附加自定义）");
 
@@ -1090,7 +1090,7 @@ test("zero-card active version shows the honest suffix in status bar and using l
     // 查看版本即启用版本（零卡）：主按钮呈停用态（三态判定对零卡版本无特判）。
     const zeroPrimary = makingElement(fixture, "making-primary-btn") as HTMLButtonElement;
     assert.equal(zeroPrimary.hidden, false);
-    assert.match(zeroPrimary.textContent ?? "", /停用当前链路/);
+    assert.match(zeroPrimary.textContent ?? "", /停用当前预设/);
   } finally {
     await flushPromises(40);
     fixture.restore();
@@ -1120,7 +1120,7 @@ test("zero-card draft version keeps the enable entry available", async () => {
     assert.ok(setActive, "chain_set_active 已调用");
     assert.equal(setActive!.args?.versionId, c.versions[1].id);
     assert.match(fixture.confirms[0]!, /该版本不含任何卡，启用后不附加自定义内容/);
-    assert.equal(makingElement(fixture, "making-status-text").textContent, "当前链路：空链路·第2版（未附加自定义）");
+    assert.equal(makingElement(fixture, "making-status-text").textContent, "当前预设：空链路·第2版（未附加自定义）");
   } finally {
     await flushPromises(40);
     fixture.restore();
@@ -1131,7 +1131,7 @@ test("empty library guides the user to describe needs and stays idle", async () 
   const fixture = await makingFixture(library([]));
   try {
     assert.equal(makingElement(fixture, "making-chain-empty").classList.contains("hidden"), false);
-    assert.match(makingElement(fixture, "making-status-idle").textContent ?? "", /当前未启用链路，使用日常陪想/);
+    assert.match(makingElement(fixture, "making-status-idle").textContent ?? "", /当前未启用预设，使用日常陪想/);
     assert.equal(makingElement(fixture, "making-status-active").classList.contains("hidden"), true);
   } finally {
     fixture.restore();
@@ -1225,8 +1225,8 @@ test("the map renders zones, wires, and the reading notes with exact semantics",
     const notes = makingElement(fixture, "making-reading-notes");
     assert.equal(makingElement(fixture, "making-graph").contains(notes), false, "阅读说明条在图区容器外");
     assert.match(notes.textContent ?? "", /箭头只表示流向组装，不表示卡片执行顺序/);
-    assert.match(notes.textContent ?? "", /启用对象是整个链路版本/);
-    assert.match(notes.textContent ?? "", /展示链路的组装结构与适用条件，不代表 AI 内部思考过程。/);
+    assert.match(notes.textContent ?? "", /启用对象是整个预设版本/);
+    assert.match(notes.textContent ?? "", /展示预设的组装结构与适用条件，不代表 AI 内部思考过程。/);
     // 输出块不可点形态：非按钮元素。
     assert.equal(makingElement(fixture, "making-output-node").tagName, "DIV");
   } finally {
@@ -1299,14 +1299,14 @@ test("the posture add entry transfers to the making conversation with an explici
     assert.equal(makingElement(fixture, "making-add-posture-btn").getAttribute("aria-expanded"), "true");
     // 「添加」明确目标类型：转入制作对话（不改全局启用指针），焦点落输入区。
     const add = [...fixture.document.querySelectorAll<HTMLButtonElement>("#making-quick-panel button")]
-      .find((button) => button.textContent === "请制作助手添加回应风格");
+      .find((button) => button.textContent === "请提示词助手添加回应风格");
     assert.ok(add);
     add.click();
     await flushPromises();
     assert.equal(makingElement(fixture, "module-making").dataset.makingView, "chat", "切到「制作对话」标签");
     assert.equal(fixture.controller.makingChainId, chainA.id, "转接是显式的制作对象切换");
     const input = makingElement(fixture, "making-conversation-input") as HTMLTextAreaElement;
-    assert.match(input.value, /^请制作助手添加回应风格：$/);
+    assert.match(input.value, /^请提示词助手添加回应风格：$/);
     assert.equal(makingElement(fixture, "making-quick-panel").classList.contains("hidden"), true, "小窗已收起");
     // 不改全局启用指针：浏览未启用链路发起转接后，状态条仍是未启用。
     assert.equal(makingElement(fixture, "making-status-idle").classList.contains("hidden"), false);
@@ -1485,7 +1485,7 @@ test("readonly full details carry no operation controls", async () => {
     assert.ok(openDynamic);
     openDynamic.click();
     await flushPromises();
-    assert.match(readonlyMount.textContent ?? "", /不是可配置的链路要求/);
+    assert.match(readonlyMount.textContent ?? "", /不是可配置的预设内容/);
     assert.equal(readonlyMount.querySelectorAll("button, input, select, textarea").length, 0);
   } finally {
     fixture.restore();
@@ -1502,9 +1502,9 @@ test("card detail actions transfer to the making conversation", async () => {
     const cardRow = fixture.document.querySelector<HTMLButtonElement>(".making-card-row");
     cardRow!.click();
     await flushPromises();
-    // 快捷小窗内「请制作助手修改」：转入制作对话（复用既有通道）。
+    // 快捷小窗内「请提示词助手修改」：转入调整对话（复用既有通道）。
     const modify = [...fixture.document.querySelectorAll<HTMLButtonElement>("#making-quick-panel button")]
-      .find((button) => button.textContent === "请制作助手修改");
+      .find((button) => button.textContent === "请提示词助手修改");
     assert.ok(modify, "修改操作已渲染");
     modify.click();
     await flushPromises();
@@ -1512,7 +1512,7 @@ test("card detail actions transfer to the making conversation", async () => {
     assert.equal(fixture.controller.makingChainId, chainA.id, "转接是显式的制作对象切换");
     assert.ok(fixture.controller.conversation.currentConversationId, "无会话时开启新制作会话");
     const input = makingElement(fixture, "making-conversation-input") as HTMLTextAreaElement;
-    assert.match(input.value, /^请制作助手修改「反差与反转」：$/);
+    assert.match(input.value, /^请提示词助手修改「反差与反转」：$/);
     assert.equal(makingElement(fixture, "making-quick-panel").classList.contains("hidden"), true, "小窗已收起");
     assert.match(makingElement(fixture, "making-conversation-object").textContent ?? "", /情节探索/);
 
@@ -1522,14 +1522,14 @@ test("card detail actions transfer to the making conversation", async () => {
     click(fixture, "making-add-card-btn");
     assert.match(makingElement(fixture, "making-quick-panel").textContent ?? "", /导图不直接编辑/);
     const add = [...fixture.document.querySelectorAll<HTMLButtonElement>("#making-quick-panel button")]
-      .find((button) => button.textContent === "请制作助手添加回应要求");
+      .find((button) => button.textContent === "请提示词助手添加回应要求");
     assert.ok(add);
     add.click();
     await flushPromises();
     assert.equal(makingElement(fixture, "module-making").dataset.makingView, "chat");
     assert.match(
       (makingElement(fixture, "making-conversation-input") as HTMLTextAreaElement).value,
-      /^请制作助手添加回应要求：$/,
+      /^请提示词助手添加回应要求：$/,
     );
   } finally {
     fixture.restore();
@@ -1552,7 +1552,7 @@ test("cards carry no enable switch; enabling stays at the version level", async 
     // 启停入口只在导图操作区（链路版本层级）的单一主按钮上：查看启用版本时呈停用态。
     const primary = makingElement(fixture, "making-primary-btn") as HTMLButtonElement;
     assert.equal(primary.hidden, false);
-    assert.match(primary.textContent ?? "", /停用当前链路/);
+    assert.match(primary.textContent ?? "", /停用当前预设/);
     assert.ok(primary.closest(".making-version-operations") !== null);
   } finally {
     fixture.restore();
@@ -1595,7 +1595,7 @@ test("enabling a draft version requires confirmation with concrete wording", asy
     assert.equal(setActive!.args?.chainId, chainA.id);
     assert.equal(setActive!.args?.versionId, chainA.versions[1].id);
     assert.match(fixture.confirms[0]!, /替换当前「情节探索·第3版」/);
-    assert.match(makingElement(fixture, "making-status-text").textContent ?? "", /当前链路：情节探索·第4版/);
+    assert.match(makingElement(fixture, "making-status-text").textContent ?? "", /当前预设：情节探索·第4版/);
   } finally {
     fixture.restore();
   }
@@ -1622,7 +1622,7 @@ test("rolling back to an older version calls chain_rollback after confirmation",
     assert.ok(rollback, "chain_rollback 已调用");
     assert.equal(rollback!.args?.versionId, chainA.versions[0].id);
     assert.match(fixture.confirms[0]!, /较新版本及试问证据保留/);
-    assert.match(makingElement(fixture, "making-status-text").textContent ?? "", /当前链路：情节探索·第1版/);
+    assert.match(makingElement(fixture, "making-status-text").textContent ?? "", /当前预设：情节探索·第1版/);
   } finally {
     fixture.restore();
   }
@@ -1632,10 +1632,10 @@ test("deactivating returns to the daily companion and keeps archives", async () 
   const chainA = chain("情节探索", [version(1, [{ title: "卡", trigger: "适用：x" }])]);
   const fixture = await makingFixture(library([chainA], { chainId: chainA.id, versionId: chainA.versions[0].id }));
   try {
-    // 停用入口收敛：查看启用版本时，主按钮显示「停用当前链路」并承担停用。
+    // 停用入口收敛：查看启用版本时，主按钮显示「停用当前预设」并承担停用。
     await browseChain(fixture, chainA.id);
     const primary = makingElement(fixture, "making-primary-btn") as HTMLButtonElement;
-    assert.match(primary.textContent ?? "", /停用当前链路/);
+    assert.match(primary.textContent ?? "", /停用当前预设/);
 
     fixture.confirmResult = false;
     primary.click();
@@ -1646,7 +1646,7 @@ test("deactivating returns to the daily companion and keeps archives", async () 
     primary.click();
     await flushPromises();
     assert.ok(fixture.store.calls.some((call) => call.cmd === "chain_deactivate"));
-    assert.match(fixture.confirms[fixture.confirms.length - 1]!, /停用当前链路\？从下一轮提问开始回到日常陪想/);
+    assert.match(fixture.confirms[fixture.confirms.length - 1]!, /停用当前预设\？从下一轮提问开始回到日常陪想/);
     assert.equal(makingElement(fixture, "making-status-idle").classList.contains("hidden"), false);
     assert.equal(makingElement(fixture, "making-status-active").classList.contains("hidden"), true);
     assert.equal(fixture.store.data.chains.length, 1, "链路保留");
@@ -1675,12 +1675,12 @@ test("primary button carries enable, deactivate, and rollback by the viewed vers
       "查看草稿时无停用入口",
     );
 
-    // 切到当前启用版本（第3版）：同一按钮变为「停用当前链路」。
+    // 切到当前启用版本（第3版）：同一按钮变为「停用当前预设」。
     const select = makingElement(fixture, "making-version-select") as HTMLSelectElement;
     select.value = chainA.versions[1].id;
     dispatchEvent(fixture.page, select, "change");
     await flushPromises();
-    assert.match(primary.textContent ?? "", /停用当前链路/);
+    assert.match(primary.textContent ?? "", /停用当前预设/);
 
     // 切到更早版本（第1版）：同一按钮变为回退语义。
     select.value = chainA.versions[0].id;
@@ -1745,11 +1745,11 @@ test("starting a new making session switches the object only by explicit action"
     assert.equal(fixture.controller.makingChainId, null);
     assert.match(makingElement(fixture, "making-conversation-object").textContent ?? "", /未选择/);
 
-    // 「开始新制作」是显式动作：以当前浏览对象为制作对象。
+    // 「开始新会话」是显式动作：以当前浏览对象为调整对象。
     click(fixture, "making-conversation-start-btn");
     assert.equal(fixture.controller.makingChainId, chainB.id);
     assert.match(makingElement(fixture, "making-conversation-object").textContent ?? "", /对话打磨/);
-    // 新会话会自动发「链路现状」附言轮（本夹具未实现制作命令，走快速失败路径）：
+    // 新会话会自动发「预设现状」附言轮（本夹具未实现制作命令，走快速失败路径）：
     // 等完该异步再结束用例，避免续段在夹具销毁、全局 document 复位后才执行。
     await flushPromises(24);
   } finally {
@@ -1803,14 +1803,14 @@ test("tab switch keeps unsent input and browsing position", async () => {
 test("command failures surface as honest errors without success states", async () => {
   const chainA = chain("情节探索", [version(1, [{ title: "卡", trigger: "适用：x" }])]);
   const fixture = await makingFixture(library([chainA]));
-  fixture.store.failures.set("chain_delete", "链路库写入失败: 磁盘满");
+  fixture.store.failures.set("chain_delete", "预设库写入失败: 磁盘满");
   try {
     await browseChain(fixture, chainA.id);
     click(fixture, "making-delete-chain-btn");
     await flushPromises();
     const error = makingElement(fixture, "making-status-error");
     assert.equal(error.classList.contains("hidden"), false);
-    assert.match(error.textContent ?? "", /链路库写入失败/);
+    assert.match(error.textContent ?? "", /预设库写入失败/);
     assert.equal(fixture.store.data.chains.length, 1, "链路仍在（未谎报成功）");
   } finally {
     fixture.restore();
@@ -2013,8 +2013,8 @@ test("gateway merges result chain_round into the live discussion and the materia
   assert.deepEqual(conversation!.chain_rounds, [chainRoundOf(0, 3)], "结果携带的链路引用并入讨论对象");
   assert.deepEqual(persisted, [conversationId!], "终态编排照常触发档案保存");
 
-  // 显示层（fix-4 已接好）经并入的记录自动出「本轮链路」行。
+  // 显示层（fix-4 已接好）经并入的记录自动出「本轮预设」行。
   const view = buildMaterialView(readonlyConversationView(conversation!) as ReadonlyTemporaryConversation);
   assert.equal(view!.rounds.length, 1);
-  assert.equal(view!.rounds[0].chainLabel, "本轮链路：情节探索·第3版");
+  assert.equal(view!.rounds[0].chainLabel, "本轮预设：情节探索·第3版");
 });

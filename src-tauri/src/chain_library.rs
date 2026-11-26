@@ -313,35 +313,35 @@ impl std::fmt::Display for ChainLibraryError {
             ChainLibraryError::AppDirUnavailable => {
                 write!(f, "无法访问应用本地数据目录，请重启应用后重试")
             }
-            ChainLibraryError::Read(msg) => write!(f, "读取链路库失败: {msg}"),
+            ChainLibraryError::Read(msg) => write!(f, "读取预设库失败: {msg}"),
             ChainLibraryError::Corrupt => write!(
                 f,
-                "链路库文件损坏（chains.json 不是有效的链路库数据），未做任何修改"
+                "预设库文件损坏（chains.json 不是有效的预设库数据），未做任何修改"
             ),
             ChainLibraryError::UnsupportedFormat(version) => write!(
                 f,
                 // add-posture-slot：文案含规格钉住的「由更新版本创建」逐字短语。
-                "链路库文件由更新版本创建（格式版本 {version}），当前应用无法安全读取，请先升级应用"
+                "预设库文件由更新版本创建（格式版本 {version}），当前应用无法安全读取，请先升级应用"
             ),
             ChainLibraryError::TooLarge { actual_bytes } => write!(
                 f,
-                "链路库文件超过 1 MiB 读取上限（当前 {actual_bytes} 字节）：多版本累积过多时，请清理旧试问证据或删除不再需要的链路后重试"
+                "预设库文件超过 1 MiB 读取上限（当前 {actual_bytes} 字节）：多版本累积过多时，请清理旧试问证据或删除不再需要的预设后重试"
             ),
-            ChainLibraryError::Write(msg) => write!(f, "链路库写入失败: {msg}"),
+            ChainLibraryError::Write(msg) => write!(f, "预设库写入失败: {msg}"),
             ChainLibraryError::Cleanup(msg) => {
-                write!(f, "链路已删除，但清理试问证据文件失败: {msg}")
+                write!(f, "预设已删除，但清理试问证据文件失败: {msg}")
             }
             ChainLibraryError::ChainNotFound { chain_id } => {
-                write!(f, "链路不存在或已被删除: {chain_id}")
+                write!(f, "预设不存在或已被删除: {chain_id}")
             }
             ChainLibraryError::VersionNotFound {
                 chain_id,
                 version_id,
             } => {
-                write!(f, "链路 {chain_id} 下不存在指定版本: {version_id}")
+                write!(f, "预设 {chain_id} 下不存在指定版本: {version_id}")
             }
             ChainLibraryError::InvalidChainName { reason } => {
-                write!(f, "链路名称无效: {reason}")
+                write!(f, "预设名称无效: {reason}")
             }
             ChainLibraryError::InvalidCard { reason } => {
                 write!(f, "要求卡未保存: {reason}")
@@ -568,12 +568,12 @@ fn validate_trial_record(record: &TrialRecord) -> Result<(), ChainLibraryError> 
     }
     if record.chain_id.trim().is_empty() {
         return Err(ChainLibraryError::InvalidTrial {
-            reason: "缺少所属链路标识（chain_id）".to_string(),
+            reason: "缺少所属预设标识（chain_id）".to_string(),
         });
     }
     if record.work_title.trim().is_empty() {
         return Err(ChainLibraryError::InvalidTrial {
-            reason: "缺少试用作品名称（work_title）".to_string(),
+            reason: "缺少试用项目名称（work_title）".to_string(),
         });
     }
     if record.question.trim().is_empty() {
@@ -652,7 +652,7 @@ fn create_chain_in_dir(module_dir: &Path, name: &str) -> Result<Chain, ChainLibr
     let trimmed = name.trim();
     if trimmed.is_empty() {
         return Err(ChainLibraryError::InvalidChainName {
-            reason: "链路名称不能为空".to_string(),
+            reason: "预设名称不能为空".to_string(),
         });
     }
     let mut library = load_library_from_dir(module_dir)?;
@@ -721,7 +721,7 @@ fn zero_card_first_version(created_at: DateTime<Utc>) -> ChainVersion {
         index: 1,
         created_at,
         cards: Vec::new(),
-        change_note: "新建链路".to_string(),
+        change_note: "新建预设".to_string(),
         trials: Vec::new(),
     }
 }
@@ -774,7 +774,7 @@ fn ensure_chain_with_first_version_in_dir(
 ) -> Result<EnsureChainResult, ChainLibraryError> {
     if !is_safe_id_component(conversation_id) {
         return Err(ChainLibraryError::InvalidChainName {
-            reason: "制作会话标识无效，无法建立链路".to_string(),
+            reason: "会话标识无效，无法建立预设".to_string(),
         });
     }
     validate_cards(cards)?;
@@ -816,7 +816,7 @@ fn ensure_chain_with_first_version_in_dir(
     let chain = Chain {
         id: chain_id,
         name: if trimmed.is_empty() {
-            "新链路".to_string()
+            "新预设".to_string()
         } else {
             trimmed.to_string()
         },
@@ -992,7 +992,7 @@ fn rename_chain_in_dir(
     let trimmed = name.trim();
     if trimmed.is_empty() {
         return Err(ChainLibraryError::InvalidChainName {
-            reason: "链路名称不能为空".to_string(),
+            reason: "预设名称不能为空".to_string(),
         });
     }
     let mut library = load_library_from_dir(module_dir)?;
@@ -1154,7 +1154,7 @@ pub async fn chain_library_load(app: tauri::AppHandle) -> Result<ChainLibrary, S
     let store = store_from_app(&app);
     tauri::async_runtime::spawn_blocking(move || store.load())
         .await
-        .map_err(|e| format!("读取链路库任务执行失败: {e}"))?
+        .map_err(|e| format!("读取预设库任务执行失败: {e}"))?
         .map_err(|e| e.to_string())
 }
 
@@ -1165,7 +1165,7 @@ pub async fn chain_create(app: tauri::AppHandle, name: String) -> Result<Chain, 
     let store = store_from_app(&app);
     tauri::async_runtime::spawn_blocking(move || store.create_chain(&name))
         .await
-        .map_err(|e| format!("新建链路任务执行失败: {e}"))?
+        .map_err(|e| format!("新建预设任务执行失败: {e}"))?
         .map_err(|e| e.to_string())
 }
 
@@ -1182,7 +1182,7 @@ pub async fn chain_save_version(
     let note = change_note.unwrap_or_default();
     tauri::async_runtime::spawn_blocking(move || store.save_version(&chain_id, &cards, &note))
         .await
-        .map_err(|e| format!("保存链路版本任务执行失败: {e}"))?
+        .map_err(|e| format!("保存预设版本任务执行失败: {e}"))?
         .map_err(|e| e.to_string())
 }
 
@@ -1215,7 +1215,7 @@ pub async fn making_chain_ensure_for_conversation(
         )
     })
     .await
-    .map_err(|e| format!("建立链路任务执行失败: {e}"))?
+    .map_err(|e| format!("建立预设任务执行失败: {e}"))?
     .map_err(|e| e.to_string())
 }
 
@@ -1229,7 +1229,7 @@ pub async fn chain_set_active(
     let store = store_from_app(&app);
     tauri::async_runtime::spawn_blocking(move || store.set_active(&chain_id, &version_id))
         .await
-        .map_err(|e| format!("切换当前链路任务执行失败: {e}"))?
+        .map_err(|e| format!("切换当前预设任务执行失败: {e}"))?
         .map(|_| ())
         .map_err(|e| e.to_string())
 }
@@ -1244,7 +1244,7 @@ pub async fn chain_rollback(
     let store = store_from_app(&app);
     tauri::async_runtime::spawn_blocking(move || store.rollback(&chain_id, &version_id))
         .await
-        .map_err(|e| format!("回退链路版本任务执行失败: {e}"))?
+        .map_err(|e| format!("回退预设版本任务执行失败: {e}"))?
         .map(|_| ())
         .map_err(|e| e.to_string())
 }
@@ -1255,7 +1255,7 @@ pub async fn chain_deactivate(app: tauri::AppHandle) -> Result<(), String> {
     let store = store_from_app(&app);
     tauri::async_runtime::spawn_blocking(move || store.deactivate())
         .await
-        .map_err(|e| format!("停用链路任务执行失败: {e}"))?
+        .map_err(|e| format!("停用预设任务执行失败: {e}"))?
         .map_err(|e| e.to_string())
 }
 
@@ -1266,7 +1266,7 @@ pub async fn chain_delete(app: tauri::AppHandle, chain_id: String) -> Result<(),
     let store = store_from_app(&app);
     tauri::async_runtime::spawn_blocking(move || store.delete_chain(&chain_id))
         .await
-        .map_err(|e| format!("删除链路任务执行失败: {e}"))?
+        .map_err(|e| format!("删除预设任务执行失败: {e}"))?
         .map_err(|e| e.to_string())
 }
 
@@ -1280,7 +1280,7 @@ pub async fn chain_rename(
     let store = store_from_app(&app);
     tauri::async_runtime::spawn_blocking(move || store.rename_chain(&chain_id, &name))
         .await
-        .map_err(|e| format!("重命名链路任务执行失败: {e}"))?
+        .map_err(|e| format!("重命名预设任务执行失败: {e}"))?
         .map_err(|e| e.to_string())
 }
 
@@ -1429,7 +1429,7 @@ mod tests {
             "读取规范化已补零卡第 1 版（每链路至少一版）"
         );
         assert!(result.chain.versions[0].cards.is_empty());
-        assert_eq!(result.chain.versions[0].change_note, "新建链路");
+        assert_eq!(result.chain.versions[0].change_note, "新建预设");
 
         // 冲突后（会话已绑定该链路）普通保存追加为第 2 版。
         let appended = store
@@ -1454,7 +1454,7 @@ mod tests {
         let chain = store
             .ensure_chain_with_first_version("mc-3", "   ", &sample_cards(), "")
             .expect("建链路");
-        assert_eq!(chain.chain.name, "新链路");
+        assert_eq!(chain.chain.name, "新预设");
     }
 
     /// 命令组合的并发语义：会话已删除时 ensure 拒绝且不产生孤链（校验与写入同锁内）。
@@ -1527,7 +1527,7 @@ mod tests {
         );
         assert_eq!(stored.versions[1].id, first.id);
         assert!(
-            stored.versions[0].cards.is_empty() && stored.versions[0].change_note == "新建链路",
+            stored.versions[0].cards.is_empty() && stored.versions[0].change_note == "新建预设",
             "新建自带的零卡第 1 版原样保留"
         );
         // 保存新版本不是启用：active 不因保存而改变。
@@ -1760,7 +1760,7 @@ mod tests {
         // 链路名称同理：空白名称拒绝。
         let error = store.create_chain("   ").expect_err("空白名称必须拒绝");
         assert!(
-            error.to_string().contains("链路名称不能为空"),
+            error.to_string().contains("预设名称不能为空"),
             "{}",
             error.to_string()
         );
@@ -1808,7 +1808,7 @@ mod tests {
         let first = &chain.versions[0];
         assert_eq!(first.index, 1);
         assert!(first.cards.is_empty(), "第 1 版为零卡");
-        assert_eq!(first.change_note, "新建链路");
+        assert_eq!(first.change_note, "新建预设");
         assert_eq!(
             first.created_at, chain.created_at,
             "第 1 版创建时刻同链路创建时刻"
@@ -1826,7 +1826,7 @@ mod tests {
         let store2 = ChainLibraryStore::new(Some(base.path().to_path_buf()));
         let reloaded = store2.load().expect("重读");
         assert_eq!(reloaded.chains[0].versions.len(), 1);
-        assert_eq!(reloaded.chains[0].versions[0].change_note, "新建链路");
+        assert_eq!(reloaded.chains[0].versions[0].change_note, "新建预设");
     }
 
     /// 存量零版本链路读取规范化（allow-empty-chain 任务 1.3，design D1）：
@@ -1882,7 +1882,7 @@ mod tests {
         let patched = &legacy.versions[0];
         assert_eq!(patched.index, 1);
         assert!(patched.cards.is_empty());
-        assert_eq!(patched.change_note, "新建链路");
+        assert_eq!(patched.change_note, "新建预设");
         assert_eq!(
             patched.created_at, legacy.created_at,
             "补版创建时刻取链路创建时刻"
@@ -1914,7 +1914,7 @@ mod tests {
             1,
             "补版已随链路库写入落盘"
         );
-        assert_eq!(disk_b["versions"][0]["change_note"], "新建链路");
+        assert_eq!(disk_b["versions"][0]["change_note"], "新建预设");
         assert_eq!(
             disk_b["versions"][0]["cards"]
                 .as_array()
@@ -2198,7 +2198,7 @@ mod tests {
         let store = store_in(&base);
         let error = store.create_chain("链路甲").expect_err("写入失败必须报错");
         let message = error.to_string();
-        assert!(message.contains("链路库写入失败"), "{message}");
+        assert!(message.contains("预设库写入失败"), "{message}");
     }
 
     #[test]
@@ -2252,7 +2252,7 @@ mod tests {
         let base = tempfile::tempdir().expect("创建应用数据目录");
         let store = store_in(&base);
         let chain = store.create_chain("链路甲").expect("建链路");
-        assert_eq!(chain.versions[0].change_note, "新建链路");
+        assert_eq!(chain.versions[0].change_note, "新建预设");
         let second = store
             .save_version(&chain.id, &sample_cards(), "初稿")
             .expect("存版本");
@@ -2320,7 +2320,7 @@ mod tests {
             .set_active("chain-nope", &va.id)
             .expect_err("未知链路必须拒绝");
         assert!(
-            error.to_string().contains("链路不存在"),
+            error.to_string().contains("预设不存在"),
             "{}",
             error.to_string()
         );
@@ -2329,7 +2329,7 @@ mod tests {
             .save_version("chain-nope", &sample_cards(), "")
             .expect_err("向未知链路存版本必须拒绝");
         assert!(
-            error.to_string().contains("链路不存在"),
+            error.to_string().contains("预设不存在"),
             "{}",
             error.to_string()
         );
@@ -2361,7 +2361,7 @@ mod tests {
             .rename_chain(&chain.id, "  ")
             .expect_err("空白新名称必须拒绝");
         assert!(
-            error.to_string().contains("链路名称不能为空"),
+            error.to_string().contains("预设名称不能为空"),
             "{}",
             error.to_string()
         );
@@ -2538,7 +2538,7 @@ mod tests {
                 },
             )
             .expect_err("未知链路必须报错");
-        assert!(error.to_string().contains("链路不存在"), "{error}");
+        assert!(error.to_string().contains("预设不存在"), "{error}");
         let error = store
             .append_trial_ref(
                 &chain.id,

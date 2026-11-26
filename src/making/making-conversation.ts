@@ -23,7 +23,7 @@ export const CARD_DRAFT_END_MARKER = "【卡草稿结束】";
 const DRAFT_TYPE_POSTURE = "姿态卡";
 
 /** 无标题可派生时的兜底标题。 */
-export const MAKING_CONVERSATION_FALLBACK_TITLE = "制作会话";
+export const MAKING_CONVERSATION_FALLBACK_TITLE = "会话";
 
 /** 制作会话标题截断上限（对齐日常讨论列表的简洁口径）。 */
 const MAKING_TITLE_LIMIT = 20;
@@ -172,41 +172,41 @@ export function buildCardDraftPanelView(drafts: readonly MakingCardDraft[], chai
     saveConfirm:
       `把下面${drafts.length > 1 ? ` ${drafts.length} 张` : ""}卡草稿保存为「${chainName}」的新版本？\n\n` +
       `${cardLines.join("\n\n")}\n\n` +
-      "保存后会作为新版本进入链路库，不会自动启用；启用需要在结构检视里显式操作。",
-    boundaryNote: "卡草稿是临时材料：不保存就不进链路库，保存了也不会自动启用。",
+      "保存后会作为新版本进入预设库，不会自动启用；启用需要在结构检视里显式操作。",
+    boundaryNote: "卡草稿是临时材料：不保存就不进预设库，保存了也不会自动启用。",
   };
 }
 
-/** 制作会话标题：首条用户消息截断（20 字），空则兜底「制作会话」。 */
+/** 会话标题：首条用户消息截断（20 字），空则兜底「会话」。 */
 export function deriveMakingTitle(firstUserText: string): string {
   const trimmed = firstUserText.trim();
   if (trimmed.length === 0) return MAKING_CONVERSATION_FALLBACK_TITLE;
   return trimmed.length > MAKING_TITLE_LIMIT ? `${trimmed.slice(0, MAKING_TITLE_LIMIT)}…` : trimmed;
 }
 
-/** 新会话「链路现状」附言的开头标记（add-posture-slot 任务 7.6）。 */
-export const CHAIN_STATUS_PREAMBLE_PREFIX = "【链路现状】";
+/** 新会话「预设现状」附言的开头标记（add-posture-slot 任务 7.6；原「【链路现状】」，2026-11-26 随更名）。 */
+export const CHAIN_STATUS_PREAMBLE_PREFIX = "【预设现状】";
 
 /** 附言末尾的用途说明一句（草稿须完整重述全部卡——不知道内容时先如实说明）。 */
 const CHAIN_STATUS_USAGE_NOTE = "用途说明：此清单供起草参考——并存或修改时草稿须完整重述全部卡。";
 
 /**
- * 新制作会话的「链路现状」附言文本（add-posture-slot 任务 7.6，S9 首跑发现：
- * 新会话里制作助手不知道既有卡的全文，「并存」草稿无法完整重述）。
+ * 新会话的「预设现状」附言文本（add-posture-slot 任务 7.6，S9 首跑发现：
+ * 新会话里提示词助手不知道既有卡的全文，「并存」草稿无法完整重述）。
  *
- * - 取链路**最新版本**（versions 末位）的全部卡，逐卡列类型（缺省 slot_type＝
+ * - 取预设**最新版本**（versions 末位）的全部卡，逐卡列类型（缺省 slot_type＝
  *   要求卡）、卡名、触发描述与正文**全文**；空触发／空正文如实标注，不虚构；
- * - 链路无版本：如实注明「当前链路还没有版本」；
- * - 文本以「【链路现状】」开头，末尾附用途说明（供起草参考——并存或修改时
+ * - 预设无版本：如实注明「当前预设还没有版本」；
+ * - 文本以「【预设现状】」开头，末尾附用途说明（供起草参考——并存或修改时
  *   草稿须完整重述全部卡）。
  */
 export function buildChainStatusMessage(chain: Chain): string {
   const latest = chain.versions[chain.versions.length - 1];
   if (latest === undefined) {
-    return `${CHAIN_STATUS_PREAMBLE_PREFIX}当前链路「${chain.name}」还没有版本。`;
+    return `${CHAIN_STATUS_PREAMBLE_PREFIX}当前预设「${chain.name}」还没有版本。`;
   }
   const lines: string[] = [
-    `${CHAIN_STATUS_PREAMBLE_PREFIX}链路「${chain.name}」的最新版本是第 ${latest.index} 版，共 ${latest.cards.length} 张卡。`,
+    `${CHAIN_STATUS_PREAMBLE_PREFIX}预设「${chain.name}」的最新版本是第 ${latest.index} 版，共 ${latest.cards.length} 张卡。`,
   ];
   for (const card of latest.cards) {
     lines.push(
@@ -220,7 +220,7 @@ export function buildChainStatusMessage(chain: Chain): string {
   return lines.join("\n");
 }
 
-/** 列表显示标题：空标题回退「制作会话」（旧档案或兜底路径）。 */
+/** 列表显示标题：空标题回退「会话」（旧档案或兜底路径）；非空标题原样显示。 */
 export function makingListTitle(title: string): string {
   const trimmed = title.trim();
   return trimmed.length > 0 ? trimmed : MAKING_CONVERSATION_FALLBACK_TITLE;
@@ -242,7 +242,7 @@ export function makingTurnStatusLabel(status: "pending" | "success" | "failed" |
 
 /** 生成失败错误码的中文提示（排队语义对齐日常：忙＝同会话单轮，超限＝全局上限）。 */
 export function makingSendErrorNotice(code: string, message: string): string {
-  if (code === "conversation_busy") return "这条制作会话正在生成，等它完成后再发送。";
+  if (code === "conversation_busy") return "这条会话正在生成，等它完成后再发送。";
   if (code === "capacity_exceeded") return "正在生成的回复已到同时上限，稍等片刻再发送。";
   if (code === "configuration_required") return "缺少 LLM 配置，请先到设置中填写并保存。";
   return message.length > 0 ? message : "本次生成未能完成，请重试。";

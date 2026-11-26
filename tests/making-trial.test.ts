@@ -223,7 +223,7 @@ class FakeTrialBackend {
         return { ok: true, content: this.nextReply, sent_confirmed: true } as T;
       case "chain_save_version": {
         const chain = this.library.chains.find((candidate) => candidate.id === args?.chainId);
-        if (chain === undefined) throw new Error("链路不存在");
+        if (chain === undefined) throw new Error("预设不存在");
         const version: ChainVersion = {
           id: `chainver-saved-${chain.versions.length + 1}`,
           index: chain.versions.length + 1,
@@ -424,7 +424,7 @@ test("launch guard: no open work disables trial with an honest reason", async ()
     await reachTrialPanel(fixture, chain);
     const guard = elementOf(fixture, "making-trial-guard");
     assert.equal(guard.classList.contains("hidden"), false);
-    assert.match(guard.textContent ?? "", /还没有打开的作品/);
+    assert.match(guard.textContent ?? "", /还没有打开的项目/);
     assert.equal(elementOf(fixture, "making-trial-form").classList.contains("hidden"), true);
     assert.equal(fixture.backend.calls.some((call) => call.cmd === "trial_send_message"), false);
   } finally {
@@ -442,7 +442,7 @@ test("default work source verifies the open work by name and refuses mismatches"
     const source = createDefaultTrialWorkSource(mismatchBackend.invoke);
     const mismatched = await source.resolve();
     assert.equal(mismatched.status, "unavailable");
-    assert.match((mismatched as { reason: string }).reason, /无法确定当前打开的作品/);
+    assert.match((mismatched as { reason: string }).reason, /无法确定当前打开的项目/);
 
     const matchedBackend = new FakeTrialBackend({ format_version: 1, chains: [], active: null });
     const okSource = createDefaultTrialWorkSource(matchedBackend.invoke);
@@ -475,7 +475,7 @@ test("settings panel shows environment, requires question, and sends with-card r
     assert.equal(form.classList.contains("hidden"), false, "草稿已保存：设置面板出现");
     const meta = elementOf(fixture, "making-trial-meta");
     assert.match(meta.textContent ?? "", /「情节探索」·第1版（带卡试问）/);
-    assert.match(meta.textContent ?? "", /试用作品：试作/);
+    assert.match(meta.textContent ?? "", /试用项目：试作/);
 
     // 关注文档候选：可见文档＋「不指定」；默认＝当前编辑文档（第一集）。
     const focus = elementOf(fixture, "making-trial-focus") as HTMLSelectElement;

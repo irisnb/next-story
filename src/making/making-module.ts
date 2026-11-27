@@ -5,6 +5,7 @@ import {
   chainDeactivate,
   chainDelete,
   chainLibraryLoad,
+  chainRename,
   chainRollback,
   chainSaveVersion,
   chainSetActive,
@@ -37,6 +38,7 @@ import {
   type MakingTrialWorkSource,
 } from "./making-trial-controller.ts";
 import { mountTrialRecords } from "./making-trial-records.ts";
+import { setupEnginePage } from "./engine-page.ts";
 
 /**
  * 制作模块页面控制器（add-chain-mindmap-v0 导图重构）。
@@ -63,6 +65,7 @@ import { mountTrialRecords } from "./making-trial-records.ts";
  */
 
 export interface MakingServices {
+  readonly trialFocus?: () => import('./engine-api.ts').TrialFocus | null;
   /** 链路库与制作对话命令的 invoke 实现（测试注入；缺省用真实 Tauri invoke）。 */
   readonly call?: InvokeFn;
   /** 事件订阅（测试注入；缺省用真实 Tauri listen）。 */
@@ -103,7 +106,13 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function setupMaking(dom: MakingDom, services: MakingServices = {}): MakingController {
+/** Application entry: v3 library only; do not initialize legacy writers after migration. */
+export function setupMaking(dom: MakingDom, services: MakingServices = {}): { refresh(): Promise<void> } {
+  return setupEnginePage(dom, services);
+}
+
+/** Kept for legacy-format regression fixtures; never called by the application entry. */
+export function setupLegacyMaking(dom: MakingDom, services: MakingServices = {}): MakingController {
   const call = services.call;
   const confirmOverride = services.confirm ?? null;
 
@@ -122,6 +131,14 @@ export function setupMaking(dom: MakingDom, services: MakingServices = {}): Maki
   let viewChainId: string | null = null;
   let viewVersionId: string | null = null;
   let makingChainId: string | null = null;
+  let refreshSequence = 0;
+  let renameDialog: HTMLDialogElement | null = null;
+  const renameButton = document.createElement("button");
+  renameButton.type = "button";
+  renameButton.id = "making-rename-chain-btn";
+  renameButton.className = "making-action-btn making-rename-chain-btn";
+  renameButton.textContent = "预设改名";
+  dom.deleteChainBtn.before(renameButton);
   // 统一详情状态：当前来源（卡／自定义要求区／底座／每轮动态／添加说明）＋呈现模式。
   let detailSource: MakingDetailSource | null = null;
   let detailMode: "quick" | "full" | null = null;
@@ -413,7 +430,7 @@ export function setupMaking(dom: MakingDom, services: MakingServices = {}): Maki
       dom.cardPanel.classList.remove("hidden");
       dom.cardPanel.append(
         panelSection("身份", model.card.identity),
-        panelSection("何时用", model.card.whenToUse),
+        panelSection("什么情况下用／什么情况下不用", model.card.whenToUse),
         panelSection("怎么做", model.card.howTo),
         panelSection("本版变化", model.card.changeLabel),
         trialRecordsPanelSection(model.card.trialsLabel, viewChainId, viewVersionId),
@@ -694,10 +711,14 @@ export function setupMaking(dom: MakingDom, services: MakingServices = {}): Maki
 
   /** 重读链路库并整体重绘（进入制作页与每次库操作后调用）。 */
   async function refresh(): Promise<void> {
+    const sequence = ++refreshSequence;
     try {
-      library = await chainLibraryLoad(call);
+      const loaded = await chainLibraryLoad(call);
+      if (sequence !== refreshSequence) return;
+      library = loaded;
       loadError = null;
     } catch (error) {
+      if (sequence !== refreshSequence) return;
       library = null;
       loadError = errorMessage(error);
     }
@@ -716,6 +737,113 @@ export function setupMaking(dom: MakingDom, services: MakingServices = {}): Maki
   }
 
   // ========== 事件接线 ==========
+
+  renameButton.addEventListener("click", () => {
+    if (renameDialog !== null) return;
+    const target = findChain(viewChainId);
+    if (target === null) return;
+    // Capture identity and baseline before any await: browsing must never retarget a rename.
+    const targetId = target.id;
+    const originalName = target.name;
+    const dialog = document.createElement("dialog");
+    renameDialog = dialog;
+    dialog.className = "making-save-confirm making-rename-dialog";
+    dialog.setAttribute("aria-labelledby", "making-rename-heading");
+    const heading = document.createElement("h3");
+    heading.id = "making-rename-heading";
+    heading.textContent = `给预设「${originalName}」改名`;
+    const form = document.createElement("form");
+    const label = document.createElement("label");
+    label.textContent = "预设名称";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = originalName;
+    input.autocomplete = "off";
+    label.append(input);
+    const note = document.createElement("p");
+    note.textContent = "只修改名称，版本、卡片和启用状态保持不变。";
+    const errorLine = document.createElement("p");
+    errorLine.className = "making-rename-error";
+    errorLine.setAttribute("role", "alert");
+    const footer = document.createElement("footer");
+    const cancel = document.createElement("button");
+    cancel.type = "button";
+    cancel.textContent = "取消";
+    const submit = document.createElement("button");
+    submit.type = "submit";
+    submit.textContent = "保存名称";
+    submit.className = "making-action-btn";
+    footer.append(cancel, submit);
+    form.append(label, note, errorLine, footer);
+    dialog.append(heading, form);
+    let busy = false;
+    let obsolete = false;
+    const close = (): void => {
+      dialog.close();
+      dialog.remove();
+      renameDialog = null;
+      renameButton.focus({ preventScroll: true });
+    };
+    cancel.addEventListener("click", close);
+    dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      if (!busy) close();
+    });
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (busy || obsolete) return;
+      const name = input.value.trim();
+      if (name.length === 0) {
+        errorLine.textContent = "预设名称不能为空。";
+        input.focus();
+        return;
+      }
+      busy = true;
+      input.disabled = true;
+      cancel.disabled = true;
+      submit.disabled = true;
+      submit.textContent = "正在保存…";
+      errorLine.textContent = "";
+      void (async () => {
+        let renamed = false;
+        try {
+          const latest = await chainLibraryLoad(call);
+          const current = latest.chains.find((chain) => chain.id === targetId);
+          if (!current || current.name !== originalName) {
+            obsolete = true;
+            errorLine.textContent = "这个预设已被删除或改名。本次未改名，请关闭窗口后重新查看；输入仍保留在这里。";
+            return;
+          }
+          if (name !== originalName) await chainRename(targetId, name, call);
+          renamed = true;
+          opError = null;
+          await refresh();
+          // refresh handles its own errors; do not label a successful write as a failed write.
+          if (loadError !== null) {
+            obsolete = true;
+            errorLine.textContent = "名称已保存，但刷新预设库失败。请关闭窗口后重新进入提示词引擎查看。";
+            return;
+          }
+          close();
+        } catch (error) {
+          errorLine.textContent = renamed
+            ? `名称已保存，但刷新界面失败：${errorMessage(error)}`
+            : `预设改名未确认成功：${errorMessage(error)}。输入已保留，可重新查看后重试。`;
+          if (renamed) obsolete = true;
+        } finally {
+          busy = false;
+          input.disabled = false;
+          cancel.disabled = false;
+          submit.disabled = obsolete;
+          submit.textContent = "保存名称";
+        }
+      })();
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+    input.focus();
+    input.select();
+  });
 
   dom.newChainBtn.addEventListener("click", () => {
     dom.newChainForm.classList.remove("hidden");

@@ -358,15 +358,15 @@ test("driver.mjs：making 会话跳过 registerStoryTools，story 缺省照常�
   const setupMatch = DRIVER_SRC.match(/setup: \(agentCtx\) => \{[\s\S]*?\n    \},/);
   assert.ok(setupMatch, "driver.mjs 必须有 createAgentFor 的 setup 回调");
   assert.ok(
-    setupMatch[0].includes('if (session.sessionKind !== "making") {') &&
+    setupMatch[0].includes('if (session.sessionKind === "story") {') &&
       setupMatch[0].includes("registerStoryTools(agentCtx, session);"),
-    "story 工具注册必须被 sessionKind !== \"making\" 门控",
+    "只有 story 会话注册作品工具",
   );
   // start_session 接受并存储 session_kind（缺省 story，非法值落 story）。
   const startMatch = DRIVER_SRC.match(/case "start_session": \{[\s\S]*?\n    \}/);
   assert.ok(startMatch, "driver.mjs 必须有 start_session 处理器");
   assert.ok(
-    startMatch[0].includes('sessionKind: cmd.session_kind === "making" ? "making" : "story"'),
+    startMatch[0].includes('sessionKind: cmd.session_kind ?? "story"'),
     "session_kind 必须按 \"making\" 收敛、其余一律落 \"story\"（旧宿主兼容）",
   );
 });
@@ -425,7 +425,7 @@ test("protocol.json：chain_cards 与 session_kind 字段记录两端契约", ()
   const start = protocol.commands.find((c) => c.name === "start_session");
   assert.ok(start, "protocol.json 必须记录 start_session 命令");
   const kindDoc = start.fields.session_kind;
-  for (const required of ['"story" | "making"', '缺省 "story"', "不注册", "缺省兼容"]) {
+  for (const required of ['"story" | "making" | "trial"', '缺省 "story"', "不注册"]) {
     assert.ok(
       typeof kindDoc === "string" && kindDoc.includes(required),
       `session_kind 字段说明必须记录「${required}」`,

@@ -556,34 +556,30 @@ pub(crate) async fn ai_send_message(
         Err(error) => return Ok(GenerateAiResult::failure(error)),
     };
 
-    // 链路卡冻结（add-making-module-core 任务 3.2，design D6）：在 kind 分流
-    // 之前执行，三入口（常规首轮 / 召唤首轮 / 追问）共覆盖；轮内只读一次
-    // 快照，在途轮不受打扰（冻结后不再读指针）。未启用为 None——发送路径
-    // 省略 chain_cards 字段，与无链路现状逐字节一致；读取失败明确报错，
-    // 不静默无卡发起。
+    // 引擎卡冻结（rework-prompt-engine-cards 任务 2.9，design D12）：在 kind
+    // 分流之前执行，三入口（常规首轮 / 召唤首轮 / 追问）共覆盖；轮内只读一次
+    // 快照（`ChainLibraryStore::snapshot_engine_cards`——阶段 2.9 接口契约，
+    // 由 chain-library 侧作者实现），在途轮不受打扰（冻结后不再读库）。未启用
+    // 或零卡名单为 None——发送路径省略 `chain_cards`／`posture` 协议字段，与
+    // 未启用现状逐字节一致；读取失败明确报错失败关闭，不静默无卡发起。
+    // 逐轮链路记录已停写（design D13）：成功轮不再生成 ChainRoundRecord，
+    // 旧档案既有 `chain_rounds` 字段由整档保存原样保留。
     let chain_store = app
         .state::<crate::chain_library::ChainLibraryStore>()
         .inner()
         .clone();
-    let freeze_conversation_id = conversation_id.clone();
-    let freeze_project_path = conversation_project_path.clone();
-    let frozen_chain = match tauri::async_runtime::spawn_blocking(move || {
-        freeze_chain_round_blocking(
-            &chain_store,
-            kind,
-            freeze_conversation_id.as_deref(),
-            freeze_project_path.as_deref(),
-        )
+    let frozen_cards = match tauri::async_runtime::spawn_blocking(move || {
+        freeze_engine_cards_blocking(&chain_store)
     })
     .await
     {
         Ok(Ok(frozen)) => frozen,
         Ok(Err(error)) => {
-            eprintln!("轮次发起冻结链路失败，本轮未发送: {error}");
+            eprintln!("轮次发起冻结引擎卡失败，本轮未发送: {error}");
             return Ok(GenerateAiResult::failure(chain_library_unavailable_error()));
         }
         Err(join_error) => {
-            eprintln!("轮次发起冻结链路任务执行失败，本轮未发送: {join_error}");
+            eprintln!("轮次发起冻结引擎卡任务执行失败，本轮未发送: {join_error}");
             return Ok(GenerateAiResult::failure(chain_library_unavailable_error()));
         }
     };
@@ -652,44 +648,24 @@ pub(crate) async fn ai_send_message(
         question,
         authorized_selection,
         context,
-        // 当轮冻结的要求卡文本经协议字段下发（任务 3.2/3.3）：卡不进 text
-        // （追问仍纯增量），无冻结值或纯姿态版本时省略字段（与现状逐字节一致）。
-        frozen_chain
+        // 当轮冻结的做法卡文本经协议字段下发（任务 2.9，design D12）：卡不进
+        // text（追问仍纯增量），无冻结值或纯说法卡名单时省略字段（与现状逐字
+        // 节一致）。
+        frozen_cards
             .as_ref()
-            .and_then(|chain| (!chain.cards_text.is_empty()).then_some(chain.cards_text.as_str())),
-        // 当轮冻结的姿态段文本（add-posture-slot 任务 2.3）：与 cards_text 同一
-        // 次冻结产出（同源）；无姿态卡时省略字段。
-        frozen_chain
+            .and_then(|cards| (!cards.cards_text.is_empty()).then_some(cards.cards_text.as_str())),
+        // 当轮冻结的说法卡段文本：与 cards_text 同一次冻结产出（同源）；无说法
+        // 卡时省略字段。
+        frozen_cards
             .as_ref()
-            .and_then(|chain| chain.posture_text.as_deref()),
+            .and_then(|cards| cards.posture_text.as_deref()),
     )
     .await;
     // 只有成功轮次才携带自动取材出处；失败轮次不附出处（无实际发送证据）。
+    // 逐轮链路记录已停写（任务 2.9，design D13）：成功轮不再生成
+    // ChainRoundRecord、不再回传 chain_round、不再窄更新落档。
     if result.ok {
         result.provenance = provenance;
-        // 链路轮次记录（任务 4.1＋任务 A）：成功轮以发起时冻结值落档（失败 /
-        // 取消轮不记，与出处行为一致），并把同一记录放入返回结果（前端「本轮
-        // 用了哪条链路」活显示）——与当轮下发的卡文本同源（同一次冻结）。
-        // 无讨论身份（turn_index 缺省）不落档也不进结果，既有行为零变化。
-        if let (Some(chain), Some(conversation_id), Some(project_path)) = (
-            frozen_chain.as_ref(),
-            conversation_id.as_deref(),
-            conversation_project_path.as_deref(),
-        ) {
-            if let Some(turn_index) = chain.turn_index {
-                let round = crate::conversation_store::ChainRoundRecord {
-                    turn_index,
-                    chain_id: chain.chain_id.clone(),
-                    chain_name: chain.chain_name.clone(),
-                    version_index: chain.version_index,
-                    // 零卡启用轮次仍落档链路与版本（历史诚实），显示层据此
-                    // 过滤链路行（allow-empty-chain 任务 2.1）。
-                    has_cards: chain.has_cards,
-                };
-                result.chain_round = Some(round.clone());
-                record_chain_round(project_path, conversation_id, round).await;
-            }
-        }
     }
     Ok(result)
 }
@@ -747,92 +723,55 @@ fn invalid_story_context_error() -> llm_config::GenerateAiError {
     )
 }
 
-// ========== 链路卡冻结与逐轮记录（add-making-module-core 任务组 3/4，design D1/D2/D6） ==========
+// ========== 引擎卡冻结（rework-prompt-engine-cards 任务 2.9，design D12） ==========
 
-/// 轮次发起时冻结的启用链路：一次快照读取的产物同时供下发（`chain_cards` /
-/// `posture` 协议字段）与落档（记录级 `chain_rounds`）使用——同源保证下发的
-/// 卡文本与档案记录的链路版本永不漂移（design D6「冻结与档案同源」）。
+/// 轮次发起时冻结的引擎卡注入文本：一次快照读取（链路库单例锁内）的产物
+/// 同时产出做法卡（`chain_cards` 协议字段）与说法卡（`posture` 协议字段）
+/// 两段注入文本——同源保证两字段来自同一次读取、永不漂移（design D12
+/// 「同一次冻结产出」）。逐轮链路记录已停写（design D13），本结构不再承载
+/// 任何档案字段。
 #[derive(Debug)]
-struct FrozenChainRound {
-    chain_id: String,
-    /// 链路名称快照（链路日后删除，历史记录仍可读）。
-    chain_name: String,
-    /// 版本序号（「第 N 版」显示用）。
-    version_index: u32,
-    /// 组装完成的要求卡注入文本（design D2：统一包装头＋各卡渲染）。纯姿态
-    /// 版本为空串——发送路径省略 `chain_cards` 字段。
+struct FrozenEngineCards {
+    /// 组装完成的做法卡注入文本（design D12：统一包装头＋各卡渲染）。纯说法
+    /// 卡名单为空串——发送路径省略 `chain_cards` 字段。
     cards_text: String,
-    /// 组装完成的姿态段文本（add-posture-slot design D2/D3；2026-10-07 修订
-    /// 7.2 多卡：承接句一次＋全部姿态卡正文以空行依序拼接，不做冲突调和）；
-    /// `None`＝本版本无姿态卡（发送路径省略 `posture` 字段）。
+    /// 组装完成的说法卡段文本（承接句一次＋全部说法卡正文以空行依序拼接，
+    /// 不做冲突调和）；`None`＝本名单无说法卡（发送路径省略 `posture` 字段）。
     /// 与 `cards_text` 同一次冻结产出（同源）。
     posture_text: Option<String>,
-    /// 该轮冻结的链路版本是否含卡（allow-empty-chain 任务 2.1，2026-10-22）：
-    /// 零卡启用轮次的 `cards_text` 为空串、`posture_text` 为 `None`（协议两
-    /// 字段省略，与未启用轮次信封一致），但轮次档案仍如实记录链路与版本
-    /// （`has_cards=false` 供显示层过滤链路行）。与卡文本同一次冻结产出（同源）。
-    has_cards: bool,
-    /// 本轮序号（首轮为 0，与 `MaterialProvenance::turn_index` 同一约定）；
-    /// `None` 表示无讨论身份（该轮不落档，卡仍照常下发）。
-    turn_index: Option<u32>,
 }
 
-/// 轮次发起时的链路冻结（任务 3.2）：读 `active` 指针快照（链路库单例锁内），
-/// 未启用返回 `None`——发送路径省略 `chain_cards` 字段，与无链路现状逐字节
-/// 一致。读取失败（链路库损坏等）明确报错失败关闭：用户启用的链路不得被
-/// 静默跳过。轮内只读这一次快照，冻结后不再读指针（在途轮不受打扰）。
-fn freeze_chain_round_blocking(
+/// 轮次发起时的引擎卡冻结（任务 2.9）：读启用预设名单的卡快照
+/// （[`crate::chain_library::ChainLibraryStore::snapshot_engine_cards`]——
+/// 阶段 2.9 接口契约 `-> Result<Vec<RequirementCard>, _>`，由 chain-library
+/// 侧作者实现），未启用或零卡名单返回 `None`——发送路径省略两协议字段，
+/// 与未启用现状逐字节一致（design D12：两种情形注入行为一致）。读取失败
+/// （库损坏等）明确报错失败关闭：用户启用的预设不得被静默跳过。轮内只读
+/// 这一次快照，冻结后不再读库（在途轮不受打扰）。
+fn freeze_engine_cards_blocking(
     store: &crate::chain_library::ChainLibraryStore,
-    kind: llm_config::AiMessageKind,
-    conversation_id: Option<&str>,
-    conversation_project_path: Option<&str>,
-) -> Result<Option<FrozenChainRound>, crate::chain_library::ChainLibraryError> {
-    let Some(active) = store.snapshot_active()? else {
+) -> Result<Option<FrozenEngineCards>, crate::chain_library::ChainLibraryError> {
+    let cards = store.snapshot_engine_cards()?;
+    if cards.is_empty() {
         return Ok(None);
-    };
-    // 轮次序号与卡文本同源冻结：首轮（常规 / 召唤）恒为 0；追问按档案已完成
-    // 轮数推导（与前端重开派生 nextTurnId 同一语义）；无讨论身份时不落档。
-    let turn_index = match kind {
-        llm_config::AiMessageKind::FollowUp => match (conversation_id, conversation_project_path) {
-            (Some(conversation_id), Some(project_path)) => {
-                Some(crate::conversation_store::next_follow_up_turn_index(
-                    std::path::Path::new(project_path),
-                    conversation_id,
-                ))
-            }
-            _ => None,
-        },
-        _ => Some(0),
-    };
-    // 卡类型分流（add-posture-slot 任务 2.3，design D2；2026-10-07 修订 7.2：
-    // 姿态卡可多张）：全部姿态卡一并经 `assemble_posture` 渲染（承接句一次、
-    // 各卡正文以空行依序拼接，不做冲突调和），要求卡照旧经
-    // `assemble_chain_cards` 渲染——纯要求卡版本的 `cards_text` 与既有渲染
-    // 逐字一致；两类文本同一次快照产出（同源）。
-    let requirement_cards: Vec<crate::chain_library::RequirementCard> = active
-        .cards
+    }
+    // 卡类型分流（design D12）：说法卡（`SLOT_TYPE_POSTURE`）只进 posture_text、
+    // 做法卡照旧经 `assemble_chain_cards` 渲染——纯做法卡名单的 `cards_text`
+    // 与既有渲染逐字一致（存量兼容基线）；两类文本同一次快照产出（同源）。
+    let requirement_cards: Vec<crate::chain_library::RequirementCard> = cards
         .iter()
         .filter(|card| card.slot_type != crate::chain_library::SLOT_TYPE_POSTURE)
         .cloned()
         .collect();
-    let posture_cards: Vec<crate::chain_library::RequirementCard> = active
-        .cards
+    let posture_cards: Vec<crate::chain_library::RequirementCard> = cards
         .iter()
         .filter(|card| card.slot_type == crate::chain_library::SLOT_TYPE_POSTURE)
         .cloned()
         .collect();
-    Ok(Some(FrozenChainRound {
+    Ok(Some(FrozenEngineCards {
         cards_text: llm_config::generate::assemble_chain_cards(&requirement_cards),
         posture_text: (!posture_cards.is_empty())
             .then(|| llm_config::generate::assemble_posture(&posture_cards)),
-        // 零卡版本（allow-empty-chain）：两字段天然为空串/None（发送路径省略
-        // 协议字段），但轮次档案仍如实记录链路与版本——has_cards 从冻结的
-        // 完整卡清单判定（与卡文本同源）。
-        has_cards: !active.cards.is_empty(),
-        chain_id: active.chain_id,
-        chain_name: active.chain_name,
-        version_index: active.version_index,
-        turn_index,
     }))
 }
 
@@ -843,34 +782,6 @@ fn chain_library_unavailable_error() -> llm_config::GenerateAiError {
         llm_config::GenerateAiErrorCode::Service,
         "预设库暂时不可用，本次请求未发送；请到提示词引擎检查预设后重试。",
     )
-}
-
-/// 成功轮的链路记录落档（任务 4.1）：以窄更新追加记录级 `chain_rounds` 条目，
-/// 用发起时冻结值（失败 / 取消轮不记，与自动取材出处行为一致；调用方已完成
-/// turn_index 在场检查）。落档失败不失败轮次（轮次已成功；与按需补读出处
-/// 落档的容错一致），如实记录 stderr。
-/// await 落档完成再返回，保证先于前端终态整档保存（合并保护天然保全）。
-async fn record_chain_round(
-    project_path: &str,
-    conversation_id: &str,
-    round: crate::conversation_store::ChainRoundRecord,
-) {
-    let turn_index = round.turn_index;
-    let root = PathBuf::from(project_path);
-    let target_conversation_id = conversation_id.to_string();
-    let write = tauri::async_runtime::spawn_blocking(move || {
-        crate::conversation_store::upsert_chain_round(&root, &target_conversation_id, round)
-    })
-    .await;
-    match write {
-        Ok(Ok(())) => {}
-        Ok(Err(error)) => {
-            eprintln!("讨论 {conversation_id} 第 {turn_index} 轮链路记录落档失败: {error}")
-        }
-        Err(join_error) => eprintln!(
-            "讨论 {conversation_id} 第 {turn_index} 轮链路记录落档任务执行失败: {join_error}"
-        ),
-    }
 }
 
 #[cfg(test)]
@@ -1589,10 +1500,11 @@ mod tests {
         }
     }
 
-    // ========== 链路冻结编排回归（add-making-module-core 任务 3.5，design D6） ==========
+    // ========== 引擎卡冻结编排回归（rework-prompt-engine-cards 任务 2.9，design D12） ==========
+    //
+    // 旧接口仅用于准备迁移输入。首次冻结后，切换与停用均走新库接口。
 
     use crate::chain_library::{CardInput, ChainLibraryStore};
-    use crate::llm_config::AiMessageKind;
 
     /// 以临时目录充当应用本地数据目录建链路库单例。
     fn chain_store_in(base: &tempfile::TempDir) -> ChainLibraryStore {
@@ -1608,7 +1520,7 @@ mod tests {
         }]
     }
 
-    /// 一张姿态卡入参（add-posture-slot 测试用）。
+    /// 一张说法卡入参。
     fn posture_input(marker: &str) -> CardInput {
         CardInput {
             title: format!("姿态{marker}"),
@@ -1618,49 +1530,73 @@ mod tests {
         }
     }
 
-    /// 无启用链路（含从未启用与停用后）：冻结为 None——发送路径省略
-    /// `chain_cards` 协议字段，与无链路现状逐字节一致（字段省略行为由
-    /// dsh_driver 协议形状测试钉住）。
+    fn legacy_preset(store: &ChainLibraryStore, name: &str, cards: &[CardInput]) -> String {
+        let chain = store.create_chain(name).expect("create");
+        store
+            .save_version(&chain.id, cards, "合成版本")
+            .expect("save");
+        chain.id
+    }
+
+    /// 无卡可冻结（含从未启用、存而不启用、停用后、零卡名单四种情形）：
+    /// 冻结为 None——发送路径省略 `chain_cards`／`posture` 协议字段，与未启用
+    /// 现状逐字节一致（design D12：未启用与零卡名单注入行为一致）；字段省略
+    /// 行为由 dsh_driver 协议形状测试钉住。
     #[test]
-    fn chain_freeze_returns_none_without_active_chain() {
+    fn engine_card_freeze_returns_none_without_cards() {
         let base = tempfile::tempdir().expect("temp dir");
         let store = chain_store_in(&base);
 
         assert!(
-            super::freeze_chain_round_blocking(&store, AiMessageKind::First, None, None)
+            super::freeze_engine_cards_blocking(&store)
                 .expect("freeze")
                 .is_none(),
-            "从未启用链路时冻结为 None"
+            "从未启用预设时冻结为 None"
         );
 
-        // 建链路、存版本但不启用：存了不等于生效。
+        // 建预设、存版本但不启用：存了不等于生效。
         let chain = store.create_chain("链路甲").expect("create");
-        let version = store
+        store
             .save_version(&chain.id, &chain_cards_input("甲"), "初稿")
             .expect("save version");
+        let empty = store.create_chain("空预设").expect("create empty");
         assert!(
-            super::freeze_chain_round_blocking(&store, AiMessageKind::FollowUp, None, None)
+            super::freeze_engine_cards_blocking(&store)
                 .expect("freeze")
                 .is_none(),
             "保存版本不等于启用，冻结仍为 None"
         );
 
         // 启用后停用：下一轮起回到 None（停用下一轮生效）。
-        store.set_active(&chain.id, &version.id).expect("activate");
-        store.deactivate().expect("deactivate");
+        store.engine_preset_activate(&chain.id).expect("activate");
+        store.engine_preset_deactivate().expect("deactivate");
         assert!(
-            super::freeze_chain_round_blocking(&store, AiMessageKind::SummonFirst, None, None)
+            super::freeze_engine_cards_blocking(&store)
                 .expect("freeze")
                 .is_none(),
             "停用后冻结为 None"
         );
+
+        // 零卡名单（新建预设自带零卡第 1 版，allow-empty-chain）：同样为 None
+        // （design D12：零卡名单与未启用产出同样的「不携带」）。
+        assert_eq!(empty.versions.len(), 1);
+        store
+            .engine_preset_activate(&empty.id)
+            .expect("activate zero-card v1");
+        assert!(
+            super::freeze_engine_cards_blocking(&store)
+                .expect("freeze")
+                .is_none(),
+            "零卡名单冻结为 None（两协议字段省略，与未启用一致）"
+        );
     }
 
-    /// 有启用链路：冻结携带组装文本（与 `assemble_chain_cards` 同一渲染源）与
-    /// 链路标识快照；下发文本与落档字段来自同一次冻结（同源）。轮次序号：
-    /// 首轮恒为 0；追问按档案已完成轮数推导；无讨论身份的追问不落档。
+    /// 有启用预设名单：冻结携带组装文本（与 `assemble_chain_cards` 同一渲染
+    /// 源）——纯做法卡名单的 `cards_text` 与既有渲染逐字一致（存量兼容基线，
+    /// chain-assembly 规格）。逐轮链路记录已停写（design D13）：冻结产物不再
+    /// 承载链路标识、版本序号或轮次序号，也不落任何档案字段。
     #[test]
-    fn chain_freeze_assembles_cards_and_derives_turn_index() {
+    fn engine_card_freeze_assembles_cards_from_enabled_roster() {
         let base = tempfile::tempdir().expect("temp dir");
         let store = chain_store_in(&base);
         let chain = store.create_chain("链路甲").expect("create");
@@ -1668,108 +1604,25 @@ mod tests {
             .save_version(&chain.id, &chain_cards_input("甲"), "初稿")
             .expect("save version");
         store.set_active(&chain.id, &version.id).expect("activate");
-        let snapshot = store.snapshot_active().expect("snapshot").expect("active");
 
-        // 首轮（常规 / 召唤）：序号 0，组装文本与冻结卡同一渲染源。
-        for kind in [AiMessageKind::First, AiMessageKind::SummonFirst] {
-            let frozen = super::freeze_chain_round_blocking(&store, kind, None, None)
-                .expect("freeze")
-                .expect("frozen");
-            assert_eq!(frozen.turn_index, Some(0), "首轮序号为 0");
-            assert_eq!(frozen.chain_id, chain.id);
-            assert_eq!(frozen.chain_name, "链路甲", "名称快照随冻结携带");
-            assert_eq!(frozen.version_index, version.index);
-            assert_eq!(
-                frozen.cards_text,
-                crate::llm_config::generate::assemble_chain_cards(&snapshot.cards),
-                "下发文本与冻结卡同源（同一组装函数）"
-            );
-            assert!(frozen.cards_text.contains("【测试卡甲】"));
-            assert!(frozen.cards_text.contains("以下是用户提供的陪想要求"));
-            assert!(frozen.posture_text.is_none(), "纯要求卡版本冻结不带姿态段");
-        }
-
-        // 无讨论身份的追问：卡照常冻结，但不落档（序号 None）。
-        let follow_up =
-            super::freeze_chain_round_blocking(&store, AiMessageKind::FollowUp, None, None)
-                .expect("freeze")
-                .expect("frozen");
-        assert_eq!(follow_up.turn_index, None, "无讨论身份不落档");
-        assert!(
-            follow_up.cards_text.contains("【测试卡甲】"),
-            "卡仍照常下发"
-        );
-
-        // 有讨论身份的追问：序号按档案已完成轮数推导（首轮为 0 的同一约定）。
-        let work = tempfile::tempdir().expect("work dir");
-        let record = crate::conversation_store::ConversationRecord {
-            version: crate::conversation_store::CONVERSATION_VERSION,
-            conversation_id: "conv-1".to_string(),
-            created_at: "2026-10-06T10:00:00+00:00".to_string(),
-            updated_at: "2026-10-06T10:30:00+00:00".to_string(),
-            focus_document_id: None,
-            focus_document_title: None,
-            first_round_material: crate::conversation_store::FirstRoundMaterial {
-                kind: "direct_question".to_string(),
-                question: "问题".to_string(),
-                selection_text: None,
-            },
-            turns: vec![
-                crate::conversation_store::ConversationTurn {
-                    role: "user".to_string(),
-                    text: "问题".to_string(),
-                    status: "done".to_string(),
-                },
-                crate::conversation_store::ConversationTurn {
-                    role: "assistant".to_string(),
-                    text: "首轮".to_string(),
-                    status: "done".to_string(),
-                },
-                crate::conversation_store::ConversationTurn {
-                    role: "user".to_string(),
-                    text: "追问一".to_string(),
-                    status: "done".to_string(),
-                },
-                crate::conversation_store::ConversationTurn {
-                    role: "assistant".to_string(),
-                    text: "回答一".to_string(),
-                    status: "done".to_string(),
-                },
-            ],
-            title: None,
-            pinned: false,
-            provenance: None,
-            on_demand_reading_grant: None,
-            on_demand_reading_provenance: None,
-            chain_rounds: None,
-            restriction: None,
-        };
-        crate::conversation_store::seed_conversation(work.path(), &record).expect("seed");
-
-        let frozen = super::freeze_chain_round_blocking(
-            &store,
-            AiMessageKind::FollowUp,
-            Some("conv-1"),
-            Some(work.path().to_str().expect("utf8 path")),
-        )
-        .expect("freeze")
-        .expect("frozen");
-        assert_eq!(
-            frozen.turn_index,
-            Some(2),
-            "追问序号＝档案已完成追问对数（1）＋1"
-        );
+        let frozen = super::freeze_engine_cards_blocking(&store)
+            .expect("freeze")
+            .expect("frozen");
         assert_eq!(
             frozen.cards_text,
-            crate::llm_config::generate::assemble_chain_cards(&snapshot.cards),
-            "同源：下发的文本与可落档的冻结值来自同一次读取"
+            crate::llm_config::generate::assemble_chain_cards(&version.cards)
+        );
+        assert!(frozen.cards_text.contains("以下是用户提供的陪想要求"));
+        assert!(
+            frozen.posture_text.is_none(),
+            "纯做法卡名单冻结不带说法卡段"
         );
     }
 
-    /// 切换下一轮生效：每次发起重新读指针冻结；已冻结的值不再受后续切换
-    /// 影响（在途轮不受打扰）。同轮冻结值既定下发文本又定落档字段。
+    /// 切换下一轮生效：每次发起重新冻结；已冻结的值不再受后续切换影响
+    /// （在途轮不受打扰）。停用后下一轮起回到 None。
     #[test]
-    fn chain_switch_takes_effect_next_round_and_frozen_value_is_stable() {
+    fn engine_card_switch_takes_effect_next_round_and_frozen_value_is_stable() {
         let base = tempfile::tempdir().expect("temp dir");
         let store = chain_store_in(&base);
         let chain = store.create_chain("链路甲").expect("create");
@@ -1777,124 +1630,85 @@ mod tests {
         let v2 = store
             .save_version(&chain.id, &chain_cards_input("一"), "v2")
             .expect("v2");
-        let v3 = store
-            .save_version(&chain.id, &chain_cards_input("二"), "v3")
-            .expect("v3");
+        let second = legacy_preset(&store, "乙", &chain_cards_input("二"));
         store.set_active(&chain.id, &v2.id).expect("activate v2");
 
         // 第一轮按 v2 冻结。
-        let round_one =
-            super::freeze_chain_round_blocking(&store, AiMessageKind::First, Some("conv-x"), None)
-                .expect("freeze")
-                .expect("frozen");
-        assert_eq!(round_one.version_index, 2);
+        let round_one = super::freeze_engine_cards_blocking(&store)
+            .expect("freeze")
+            .expect("frozen");
         assert!(round_one.cards_text.contains("按一的正文行事。"));
 
         // 生成中切换到 v3：在途轮（round_one 已冻结）不受打扰；下一轮按 v3。
-        store.set_active(&chain.id, &v3.id).expect("switch to v3");
-        assert_eq!(
-            round_one.version_index, 2,
-            "已冻结的值不因切换改变（在途轮沿用发起时版本）"
+        store
+            .engine_preset_activate(&second)
+            .expect("switch preset");
+        assert!(
+            round_one.cards_text.contains("按一的正文行事。"),
+            "已冻结的值不因切换改变（在途轮沿用发起时内容）"
         );
-        assert!(round_one.cards_text.contains("按一的正文行事。"));
 
-        let round_two = super::freeze_chain_round_blocking(
-            &store,
-            AiMessageKind::FollowUp,
-            Some("conv-x"),
-            None,
-        )
-        .expect("freeze")
-        .expect("frozen");
-        assert_eq!(round_two.version_index, 3, "切换下一轮生效");
+        let round_two = super::freeze_engine_cards_blocking(&store)
+            .expect("freeze")
+            .expect("frozen");
         assert!(round_two.cards_text.contains("按二的正文行事。"));
         assert!(
             !round_two.cards_text.contains("按一的正文行事。"),
             "新轮冻结不再携带旧版本卡"
         );
-        assert_eq!(round_two.turn_index, None, "无作品路径不落档（卡仍下发）");
 
         // 停用：下一轮起回到 None。
-        store.deactivate().expect("deactivate");
+        store.engine_preset_deactivate().expect("deactivate");
         assert!(
-            super::freeze_chain_round_blocking(
-                &store,
-                AiMessageKind::FollowUp,
-                Some("conv-x"),
-                None
-            )
-            .expect("freeze")
-            .is_none(),
+            super::freeze_engine_cards_blocking(&store)
+                .expect("freeze")
+                .is_none(),
             "停用下一轮生效：新发起轮次不带卡"
         );
     }
 
-    /// 零卡启用轮次（allow-empty-chain 任务 2.1，design D3／spec chain-assembly
-    /// 「零卡启用轮次空挂载」）：启用零卡版本后冻结为 Some（链路在岗），
-    /// `cards_text` 为空串、`posture_text` 为 `None`——发送路径的省略分流
-    /// （cards_text 空串省略 `chain_cards`、posture None 省略 `posture`）对
-    /// 零卡冻结与未启用（冻结 None）产出同样的「不携带」，信封与 user 层与
-    /// 未启用轮次一致；落档记录仍如实携带链路名称与版本序号，`has_cards=false`
-    /// 供显示层过滤链路行；有卡轮次 `has_cards=true`。
+    /// 零卡启用轮次（allow-empty-chain；design D12「零卡启用轮次空挂载」）：
+    /// 启用零卡名单后冻结为 None——发送路径两协议字段缺省，信封与 user 层
+    /// 与未启用轮次一致。逐轮记录已停写，不存在「零卡轮次落档」路径。
     #[test]
-    fn zero_card_active_round_omits_protocol_fields_and_marks_record_without_cards() {
+    fn zero_card_roster_freezes_to_none_like_disabled() {
         let base = tempfile::tempdir().expect("temp dir");
         let store = chain_store_in(&base);
-        // 新建链路自带零卡第 1 版（allow-empty-chain D1），直接启用。
-        let chain = store.create_chain("空链路").expect("create");
+        // 新建预设自带零卡第 1 版（allow-empty-chain D1），直接启用。
+        let chain = store.create_chain("空预设").expect("create");
+        let filled = legacy_preset(&store, "有卡预设", &chain_cards_input("甲"));
         assert_eq!(chain.versions.len(), 1);
         store
             .set_active(&chain.id, &chain.versions[0].id)
             .expect("activate zero-card v1");
 
-        let frozen = super::freeze_chain_round_blocking(&store, AiMessageKind::First, None, None)
-            .expect("freeze")
-            .expect("零卡启用轮次冻结为 Some（链路在岗，区别于未启用的 None）");
-        assert!(frozen.cards_text.is_empty(), "零卡轮次 cards_text 为空串");
-        assert!(frozen.posture_text.is_none(), "零卡轮次无姿态段");
-        assert!(!frozen.has_cards, "零卡轮次落档 has_cards=false");
-        assert_eq!(frozen.chain_name, "空链路");
-        assert_eq!(frozen.version_index, 1, "轮次档案仍如实记录版本序号");
-        // 信封与未启用轮次一致：按发送路径的省略分流重演，两协议字段同样缺省
-        // （未启用轮次 frozen_chain 为 None，两个 and_then 分支同样产出 None）。
-        let wire_cards = (!frozen.cards_text.is_empty()).then_some(frozen.cards_text.as_str());
-        let wire_posture = frozen.posture_text.as_deref();
-        assert_eq!(
-            wire_cards, None,
-            "chain_cards 协议字段省略（与未启用轮次一致）"
-        );
-        assert_eq!(
-            wire_posture, None,
-            "posture 协议字段省略（与未启用轮次一致）"
+        let frozen = super::freeze_engine_cards_blocking(&store).expect("freeze");
+        assert!(
+            frozen.is_none(),
+            "零卡名单冻结为 None（与未启用产出同样的「不携带」）"
         );
 
-        // 对照：同链路保存含卡版本并启用 → has_cards=true（显示层显示链路行
-        // 的判据），卡文本照常组装。
-        let with_cards = store
-            .save_version(&chain.id, &chain_cards_input("甲"), "加一张卡")
-            .expect("save cards");
+        // 对照：同预设保存含卡名单并启用 → 冻结 Some、卡文本照常组装。
         store
-            .set_active(&chain.id, &with_cards.id)
+            .engine_preset_activate(&filled)
             .expect("activate cards version");
-        let frozen = super::freeze_chain_round_blocking(&store, AiMessageKind::First, None, None)
+        let frozen = super::freeze_engine_cards_blocking(&store)
             .expect("freeze")
             .expect("frozen");
-        assert!(frozen.has_cards, "有卡轮次 has_cards=true");
         assert!(frozen.cards_text.contains("【测试卡甲】"));
     }
 
-    /// add-posture-slot 任务 2.3/2.6（2026-10-07 修订 7.2）：冻结按 slot_type
-    /// 分流且两字段同源——姿态卡（可多张）只进 posture_text、要求卡只进
-    /// cards_text；纯姿态版本 cards_text 为空（发送路径省略字段）；纯要求卡
-    /// 版本的 cards_text 与「把全部卡当要求卡渲染」的既有算法逐字一致
-    /// （存量链路行为不变锚点）。
+    /// 冻结按 slot_type 分流且两字段同源——说法卡（可多张）只进 posture_text、
+    /// 做法卡只进 cards_text；纯说法卡名单的 cards_text 为空（发送路径省略
+    /// `chain_cards` 字段）；纯做法卡名单不带说法卡段。装配逐字一致性由
+    /// `llm_config::generate` 的装配测试钉住，此处钉分流与互不污染。
     #[test]
-    fn chain_freeze_splits_posture_and_requirement_from_same_snapshot() {
+    fn engine_card_freeze_splits_posture_and_requirement_from_same_snapshot() {
         let base = tempfile::tempdir().expect("temp dir");
         let store = chain_store_in(&base);
         let chain = store.create_chain("链路甲").expect("create");
 
-        // 混合版本：一张要求卡＋一张姿态卡（次序故意姿态在前，分流不受次序影响）。
+        // 混合名单：一张做法卡＋一张说法卡（次序故意说法卡在前，分流不受次序影响）。
         let mixed_input = {
             let mut cards = chain_cards_input("甲");
             cards.push(posture_input("傲娇"));
@@ -1904,162 +1718,88 @@ mod tests {
             .save_version(&chain.id, &mixed_input, "混合 v1")
             .expect("save mixed");
         store.set_active(&chain.id, &mixed.id).expect("activate");
-        let snapshot = store.snapshot_active().expect("snapshot").expect("active");
+        let multi = legacy_preset(
+            &store,
+            "多说法",
+            &[
+                posture_input("傲娇"),
+                chain_cards_input("甲").remove(0),
+                posture_input("冷静"),
+            ],
+        );
+        let pure = legacy_preset(&store, "纯说法", &[posture_input("冷静")]);
+        let requirement = legacy_preset(&store, "纯做法", &chain_cards_input("乙"));
 
-        let frozen = super::freeze_chain_round_blocking(&store, AiMessageKind::First, None, None)
+        let frozen = super::freeze_engine_cards_blocking(&store)
             .expect("freeze")
             .expect("frozen");
-        let requirement_only: Vec<crate::chain_library::RequirementCard> = snapshot
-            .cards
-            .iter()
-            .filter(|card| card.slot_type != crate::chain_library::SLOT_TYPE_POSTURE)
-            .cloned()
-            .collect();
-        let posture_only: Vec<crate::chain_library::RequirementCard> = snapshot
-            .cards
-            .iter()
-            .filter(|card| card.slot_type == crate::chain_library::SLOT_TYPE_POSTURE)
-            .cloned()
-            .collect();
-        // 同源：cards_text 与 posture_text 都可从同一快照重算得出。
-        assert_eq!(
-            frozen.cards_text,
-            crate::llm_config::generate::assemble_chain_cards(&requirement_only),
-            "cards_text 只含要求卡（与同快照要求卡同一渲染源）"
-        );
-        assert_eq!(
-            frozen.posture_text.as_deref(),
-            Some(crate::llm_config::generate::assemble_posture(&posture_only).as_str()),
-            "posture_text 与同快照全部姿态卡同一渲染源"
-        );
-        // 分流互不污染：姿态正文不进要求卡文本，要求卡标记不进姿态段。
+        // 分流互不污染：说法卡正文不进做法卡文本，做法卡标记不进说法卡段。
         assert!(
             !frozen.cards_text.contains("你以傲娇的姿态说话"),
-            "姿态卡正文不得进入 cards_text"
+            "说法卡正文不得进入 cards_text"
         );
-        let posture_text = frozen.posture_text.expect("姿态段在场");
+        let posture_text = frozen.posture_text.clone().expect("说法卡段在场");
         assert!(
             !posture_text.contains("【测试卡甲】"),
-            "要求卡标记不得进入 posture_text"
+            "做法卡标记不得进入 posture_text"
         );
         assert!(
             posture_text.contains("你以傲娇的姿态说话"),
-            "姿态段携带姿态卡正文（标题行已剥去）"
+            "说法卡段携带说法卡正文（标题行已剥去）"
         );
 
-        // 多姿态卡版本（修订 7.2）：全部姿态卡正文入 posture_text（承接句一次、
-        // 依序拼接），cards_text 不含任何姿态内容——多张不做冲突调和。
-        let multi_posture_input = vec![
-            posture_input("傲娇"),
-            chain_cards_input("甲").remove(0),
-            posture_input("冷静"),
-        ];
-        let multi_posture = store
-            .save_version(&chain.id, &multi_posture_input, "多姿态 v2")
-            .expect("save multi posture");
-        store
-            .set_active(&chain.id, &multi_posture.id)
-            .expect("activate v2");
-        let frozen = super::freeze_chain_round_blocking(&store, AiMessageKind::First, None, None)
+        // 多说法卡名单：全部说法卡正文入 posture_text（承接句一次、依序拼接），
+        // cards_text 不含任何说法卡内容——多张不做冲突调和。
+        store.engine_preset_activate(&multi).expect("activate v2");
+        let frozen = super::freeze_engine_cards_blocking(&store)
             .expect("freeze")
             .expect("frozen");
-        let posture_text = frozen.posture_text.clone().expect("多姿态段在场");
-        // 同源：两字段都可从库内该版本卡数据重算得出。
-        let stored_multi = snapshot_cards_of(&store, &multi_posture.id);
-        let multi_requirement: Vec<crate::chain_library::RequirementCard> = stored_multi
-            .iter()
-            .filter(|card| card.slot_type != crate::chain_library::SLOT_TYPE_POSTURE)
-            .cloned()
-            .collect();
-        let multi_posture_cards: Vec<crate::chain_library::RequirementCard> = stored_multi
-            .iter()
-            .filter(|card| card.slot_type == crate::chain_library::SLOT_TYPE_POSTURE)
-            .cloned()
-            .collect();
-        assert_eq!(multi_posture_cards.len(), 2, "多姿态版本确实含两张姿态卡");
-        assert_eq!(
-            frozen.posture_text.as_deref(),
-            Some(crate::llm_config::generate::assemble_posture(&multi_posture_cards).as_str()),
-            "posture_text 与同快照全部姿态卡同一渲染源（承接句一次、依序拼接）"
-        );
+        let posture_text = frozen.posture_text.clone().expect("多说法卡段在场");
         let tsundere_at = posture_text.find("你以傲娇的姿态说话").expect("傲娇正文");
         let calm_at = posture_text.find("你以冷静的姿态说话").expect("冷静正文");
-        assert!(tsundere_at < calm_at, "多姿态正文按版本内既定次序拼接");
-        assert_eq!(
-            frozen.cards_text,
-            crate::llm_config::generate::assemble_chain_cards(&multi_requirement),
-            "cards_text 仍只含要求卡（与多姿态无关）"
+        assert!(tsundere_at < calm_at, "多说法卡正文按名单既定次序拼接");
+        assert!(
+            frozen.cards_text.contains("【测试卡甲】"),
+            "做法卡照常进 cards_text"
         );
         assert!(
             !frozen.cards_text.contains("的姿态说话"),
-            "任何姿态卡正文不得进入 cards_text"
+            "任何说法卡正文不得进入 cards_text"
         );
 
-        // 纯姿态版本：cards_text 为空（发送路径据此省略 chain_cards 字段）。
-        let pure_posture = store
-            .save_version(&chain.id, &[posture_input("冷静")], "纯姿态 v3")
-            .expect("save pure posture");
-        store
-            .set_active(&chain.id, &pure_posture.id)
-            .expect("activate v3");
-        let frozen = super::freeze_chain_round_blocking(&store, AiMessageKind::First, None, None)
+        // 纯说法卡名单：cards_text 为空（发送路径据此省略 chain_cards 字段）。
+        store.engine_preset_activate(&pure).expect("activate v3");
+        let frozen = super::freeze_engine_cards_blocking(&store)
             .expect("freeze")
             .expect("frozen");
         assert!(
             frozen.cards_text.is_empty(),
-            "纯姿态版本的 cards_text 为空（省略协议字段）"
+            "纯说法卡名单的 cards_text 为空（省略协议字段）"
         );
         assert!(frozen.posture_text.is_some());
         assert!(
             frozen
                 .posture_text
-                .expect("姿态段")
+                .expect("说法卡段")
                 .contains("你以冷静的姿态说话"),
-            "纯姿态版本只带姿态段"
+            "纯说法卡名单只带说法卡段"
         );
 
-        // 纯要求卡版本：cards_text 与改前算法（全部卡经 assemble_chain_cards）
-        // 逐字一致——存量链路最终 system 文本不变（chain-assembly 规格）。
-        let pure_requirement = store
-            .save_version(&chain.id, &chain_cards_input("乙"), "纯要求 v4")
-            .expect("save pure requirement");
+        // 纯做法卡名单：不带说法卡段（存量链路行为不变锚点）。
         store
-            .set_active(&chain.id, &pure_requirement.id)
+            .engine_preset_activate(&requirement)
             .expect("activate v4");
-        let frozen = super::freeze_chain_round_blocking(&store, AiMessageKind::First, None, None)
+        let frozen = super::freeze_engine_cards_blocking(&store)
             .expect("freeze")
             .expect("frozen");
-        assert_eq!(
-            frozen.cards_text,
-            crate::llm_config::generate::assemble_chain_cards(&snapshot_cards_of(
-                &store,
-                &pure_requirement.id
-            )),
-            "纯要求卡版本的组装文本与既有渲染逐字一致"
-        );
+        assert!(frozen.cards_text.contains("【测试卡乙】"));
         assert!(frozen.posture_text.is_none());
     }
 
-    /// 以链路库单例读回指定版本的卡数据（测试辅助：绕开私有中间结构）。
-    fn snapshot_cards_of(
-        store: &ChainLibraryStore,
-        version_id: &str,
-    ) -> Vec<crate::chain_library::RequirementCard> {
-        let library = store.load().expect("读库");
-        library
-            .chains
-            .iter()
-            .flat_map(|chain| chain.versions.iter())
-            .find(|version| version.id == version_id)
-            .expect("版本在场")
-            .cards
-            .clone()
-    }
-
-    /// add-posture-slot 任务 2.6（崩溃重放姿态语义）：start_session 常量不含
-    /// 姿态（generate.rs 侧锚定），重放 turns 结构上只有 role/text——不从历史
-    /// chain_rounds 复原旧姿态；恢复后首轮按当前指针重新冻结（换指针即换姿态，
-    /// 已冻结的旧轮不受打扰）。
+    /// 崩溃重放说法卡语义（design D12「崩溃重放照旧」）：start_session 常量
+    /// 不含说法卡（generate.rs 侧锚定），重放 turns 结构上只有 role/text——
+    /// 不从历史 chain_rounds 复原旧卡；恢复后首轮按当前启用名单重新冻结
+    /// （换名单即换说法卡，已冻结的旧轮不受打扰）。
     #[test]
     fn posture_recovery_re_freezes_by_pointer_not_history() {
         let base = tempfile::tempdir().expect("temp dir");
@@ -2077,22 +1817,21 @@ mod tests {
             cards.push(posture_input("冷静"));
             cards
         };
-        let v2 = store.save_version(&chain.id, &v2_input, "v2").expect("v2");
+        let second = legacy_preset(&store, "乙", &v2_input);
         store.set_active(&chain.id, &v1.id).expect("activate v1");
 
-        // 第一轮按 v1 冻结（姿态＝傲娇）。
-        let round_one =
-            super::freeze_chain_round_blocking(&store, AiMessageKind::First, Some("conv-x"), None)
-                .expect("freeze")
-                .expect("frozen");
+        // 第一轮按 v1 冻结（说法卡＝傲娇）。
+        let round_one = super::freeze_engine_cards_blocking(&store)
+            .expect("freeze")
+            .expect("frozen");
         assert!(round_one
             .posture_text
             .as_deref()
-            .expect("姿态段")
+            .expect("说法卡段")
             .contains("你以傲娇的姿态说话"));
 
-        // 崩溃恢复语义：重放 turns 是显示历史的纯投影——结构上不存在姿态/
-        // 卡片字段（serde 钉死），旧姿态不可能从历史复原。
+        // 崩溃恢复语义：重放 turns 是显示历史的纯投影——结构上不存在说法卡/
+        // 卡片字段（serde 钉死），旧说法卡不可能从历史复原。
         let replay_turn = crate::dsh_driver::DriverReplayTurn {
             role: "user".to_string(),
             text: "问题".to_string(),
@@ -2104,39 +1843,37 @@ mod tests {
             "重放 turn 只有 role/text 两个字段（无 posture / chain_cards）"
         );
 
-        // 恢复后首轮按**当前指针**重新冻结：换到 v2 后新轮带「冷静」，
+        // 恢复后首轮按**当前启用名单**重新冻结：换到 v2 后新轮带「冷静」，
         // 已冻结的 round_one 仍持「傲娇」（在途轮不受打扰）。
-        store.set_active(&chain.id, &v2.id).expect("switch to v2");
-        let round_two = super::freeze_chain_round_blocking(
-            &store,
-            AiMessageKind::FollowUp,
-            Some("conv-x"),
-            None,
-        )
-        .expect("freeze")
-        .expect("frozen");
+        store
+            .engine_preset_activate(&second)
+            .expect("switch preset");
+        let round_two = super::freeze_engine_cards_blocking(&store)
+            .expect("freeze")
+            .expect("frozen");
         assert!(
             round_two
                 .posture_text
                 .as_deref()
-                .expect("姿态段")
+                .expect("说法卡段")
                 .contains("你以冷静的姿态说话"),
-            "恢复后首轮按当前指针重新冻结（新姿态）"
+            "恢复后首轮按当前启用名单重新冻结（新说法卡）"
         );
         assert!(
             round_one
                 .posture_text
                 .as_deref()
-                .expect("姿态段")
+                .expect("说法卡段")
                 .contains("你以傲娇的姿态说话"),
-            "已冻结轮次的姿态不因指针切换改变"
+            "已冻结轮次的说法卡不因名单切换改变"
         );
     }
 
-    /// 链路库读取失败（损坏）：冻结失败关闭，本轮未发送——用户启用的链路
-    /// 不得被静默跳过；错误为固定安全文案。
+    /// 引擎卡库读取失败（损坏）：冻结失败关闭，本轮未发送——用户启用的预设
+    /// 不得被静默跳过；编排层映射为固定安全错误（具体错误措辞属
+    /// chain-library 侧接口职责，此处只钉失败关闭）。
     #[test]
-    fn chain_freeze_fails_closed_on_corrupt_library() {
+    fn engine_card_freeze_fails_closed_on_corrupt_library() {
         let base = tempfile::tempdir().expect("temp dir");
         let store = chain_store_in(&base);
         let chain = store.create_chain("链路甲").expect("create");
@@ -2152,12 +1889,9 @@ mod tests {
         )
         .expect("corrupt chains file");
 
-        let error = super::freeze_chain_round_blocking(&store, AiMessageKind::First, None, None)
-            .expect_err("链路库损坏必须报错，不能静默无卡发起");
-        assert!(
-            error.to_string().contains("损坏"),
-            "底层错误如实分类: {error}"
-        );
+        let error = super::freeze_engine_cards_blocking(&store)
+            .expect_err("引擎卡库损坏必须报错，不能静默无卡发起");
+        assert!(!error.to_string().is_empty(), "底层错误如实携带: {error}");
 
         // 编排层映射为固定安全错误：失败关闭、本轮未发送。
         let mapped = super::chain_library_unavailable_error();

@@ -14,7 +14,7 @@
       "fields": {
         "session_id": "必填，string。会话身份（宿主侧使用讨论身份）。",
         "system_prompt": "宿主必发，string。制度性系统提示词（信封，Rust 侧纯常量组装）：首行＝陪想身份句，首个换行后＝宪法红线。驱动在 Agent 私有作用域注册为 system 层段落——首行遮蔽 deployment:persona（order 0），其余入 nextstory:constitution（order 10），姿态挂载位 nextstory:posture（order 5，身份与红线之间，add-posture-slot）与链路卡挂载位 nextstory:chain-cards（order 20）建会话时均注册为空段占位、分别由 send_message.posture 与 send_message.chain_cards 轮级更新（两处空段占位是驱动侧行为，从不进 start_session 常量）；默认英文 persona 被顶替不残留。崩溃恢复重放时宿主以相同常量重发，与原会话逐字一致。空字符串＝旧宿主兼容（不注册任何段，默认 persona 维持现状）。",
-        "session_kind": "可选，string，\"story\" | \"making\"，缺省 \"story\"。会话种类：story＝日常陪想会话，Agent 工具面注册 story 四件套（现状不变）；making＝制作助手会话——驱动不注册 story 四件套（模型工具面不出现这些工具），信封段落注册两类会话照常。旧宿主不发该字段时自动落 story（缺省兼容）。"
+        "session_kind": "可选，string，\"story\" | \"making\" | \"trial\"，缺省 \"story\"。story 注册作品工具。making 调整会话和 trial 单卡试问均不注册作品工具。"
       },
       "description": "登记会话（不建 Agent）；replay 或首次 send 时才创建。"
     },

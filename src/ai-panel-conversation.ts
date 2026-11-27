@@ -646,8 +646,10 @@ export function buildConversationRecord(
       const provenance = conversationProvenanceForArchive(conversation);
       return provenance !== undefined ? { provenance } : {};
     })(),
-    // 授权、补读出处、链路轮次记录（chain_rounds）与统一锁存由后端窄更新保管，
-    // 普通保存不携带（后端整档合并时保全档案已有字段）。
+    // 授权与补读出处由后端窄更新保管，普通保存不携带（后端整档合并时保全
+    // 档案已有字段）。链路轮次记录（chain_rounds）已停写（阶段 2.9，
+    // rework-prompt-engine-cards design D13）：普通保存同样不携带，旧档案
+    // 既有字段由后端整档合并原样保留（显示层不再消费）。
   };
 }
 

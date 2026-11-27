@@ -140,7 +140,7 @@ function confirmDraftSave(summary: string, drafts: readonly MakingCardDraft[]): 
     details.append(toggle);
     for (const draft of drafts) {
       const text = document.createElement("pre");
-      text.textContent = `卡名：${draft.title}\n何时用：${draft.whenToUse}\n何时不用：${draft.whenNotToUse}\n正文：\n${draft.body}`;
+      text.textContent = `卡名：${draft.title}\n什么情况下用：${draft.whenToUse}\n什么情况下不用：${draft.whenNotToUse}\n正文：\n${draft.body}`;
       details.append(text);
     }
     const actions = document.createElement("footer");
@@ -514,12 +514,12 @@ export function setupMakingConversation(
       // 逐卡类型徽标（add-posture-slot 任务 3.2）：草稿面板先看清是要求卡还是姿态卡。
       const typeBadge = document.createElement("p");
       typeBadge.className = `making-draft-type${draft.slotType === "posture" ? " is-posture" : ""}`;
-      typeBadge.textContent = draft.slotType === "posture" ? "回应风格" : "回应要求";
+      typeBadge.textContent = draft.slotType === "posture" ? "说法卡" : "做法卡";
       card.append(
         typeBadge,
         draftLine("卡名", draft.title),
-        draftLine("何时用", draft.whenToUse.length > 0 ? draft.whenToUse : "（未说明）"),
-        draftLine("何时不用", draft.whenNotToUse.length > 0 ? draft.whenNotToUse : "（未说明）"),
+        draftLine("什么情况下用", draft.whenToUse.length > 0 ? draft.whenToUse : "（未说明）"),
+        draftLine("什么情况下不用", draft.whenNotToUse.length > 0 ? draft.whenNotToUse : "（未说明）"),
         draftBody(draft.body),
       );
       panel.append(card);

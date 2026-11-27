@@ -97,11 +97,11 @@ export const MAKING_DETAIL_ACTION_LABELS: readonly {
 }[] = [
   { action: "modify", label: "请提示词助手修改" },
   { action: "delete", label: "删除卡片" },
-  { action: "add", label: "请提示词助手添加回应要求" },
+  { action: "add", label: "请提示词助手添加做法卡" },
 ];
 
 /** 「添加」操作的目标类型必须明确（add-posture-slot 任务 4.2）：姿态类专用文案。 */
-export const MAKING_ADD_POSTURE_CARD_LABEL = "请提示词助手添加回应风格";
+export const MAKING_ADD_POSTURE_CARD_LABEL = "请提示词助手添加说法卡";
 
 /**
  * 姿态卡「何时用」的固定说明（add-posture-slot D3）：触发描述仅供选择参考，
@@ -114,9 +114,9 @@ export function slotTypeOf(card: RequirementCard): CardSlotType {
   return card.slot_type === "posture" ? "posture" : "requirement";
 }
 
-/** 插槽显示名：回应要求／回应风格（仅显示映射，底层类型不改）。 */
+/** 插槽显示名：做法卡／说法卡（仅显示映射，底层类型不改）。 */
 export function slotTypeLabel(slotType: CardSlotType): string {
-  return slotType === "posture" ? "回应风格" : "回应要求";
+  return slotType === "posture" ? "说法卡" : "做法卡";
 }
 
 /** 顶部状态条的显示决策（数据源＝链路库 active 指针，非当前检视对象）。 */
@@ -284,14 +284,14 @@ export interface MakingMapView {
     readonly subtitle: "规定回应的方向与说话方式";
     /** 要求类插槽组（现行；可多张）。 */
     readonly requirementGroup: {
-      readonly slotTitle: "回应要求";
+      readonly slotTitle: "做法卡";
       readonly cardCountLabel: string;
       readonly cards: readonly MakingMapCardRow[];
       readonly emptyNote: string;
     };
     /** 姿态类插槽组（add-posture-slot；2026-10-07 修订：每版本可多张，排在要求组下方）。 */
     readonly postureGroup: {
-      readonly slotTitle: "回应风格";
+      readonly slotTitle: "说法卡";
       readonly cardCountLabel: string;
       /** 姿态卡卡行（多张并列呈现；无姿态卡时为空数组）。 */
       readonly cards: readonly MakingMapCardRow[];
@@ -413,14 +413,14 @@ export function buildMakingMapView(
       affordanceLabel: "可改 · 可加",
       subtitle: "规定回应的方向与说话方式",
       requirementGroup: {
-        slotTitle: "回应要求",
+        slotTitle: "做法卡",
         cardCountLabel: `· ${requirementCards.length} 张卡`,
         cards: requirementCards.map((card) => ({ cardId: card.id, title: card.title })),
         // 空态说明限定要求类（纯姿态版本允许：姿态组有卡时这里的「还没有」只指要求卡）。
-        emptyNote: "这个版本还没有回应要求。可以在调整对话里口述要求，让助手起草。",
+        emptyNote: "这个版本还没有做法卡。可以在调整对话里口述要求，让助手起草。",
       },
       postureGroup: {
-        slotTitle: "回应风格",
+        slotTitle: "说法卡",
         cardCountLabel: `· ${postureCards.length} 张卡`,
         cards: postureCards.map((card) => ({ cardId: card.id, title: card.title })),
       },
@@ -571,12 +571,12 @@ export function buildMakingDetail(
     return {
       kind: "custom-zone",
       title: "自定义提示词 · 可改 · 可加",
-      quickMeta: `回应要求 · ${requirementCards.length} 张卡；回应风格 · ${postureCards.length} 张卡`,
+      quickMeta: `做法卡 · ${requirementCards.length} 张卡；说法卡 · ${postureCards.length} 张卡`,
       quickSummary: version.cards.length > 0
         ? `${[...requirementCards, ...postureCards].map((card) => card.title).join("、")}。`
         : "这个版本还没有卡片。",
       quickHelp: null,
-      quickNote: "通过调整对话修改卡片或添加回应要求／回应风格。选择具体卡片后查看它的完整详情。",
+      quickNote: "通过调整对话修改卡片或添加做法卡／说法卡。选择具体卡片后查看它的完整详情。",
       hasFullDetail: false,
       eyebrow: null,
       card: null,
@@ -624,9 +624,9 @@ export function buildMakingDetail(
   if (source.kind === "add-posture-card") {
     return {
       kind: "add-posture-card",
-      title: "回应风格 · 添加回应风格",
+      title: "说法卡 · 添加说法卡",
       quickMeta: null,
-      quickSummary: "在回应风格中加入一张卡（每版本可多张）。",
+      quickSummary: "加入一张说法卡（每版本可多张）。",
       quickHelp: "通过调整对话描述你希望 AI 以什么姿态出场；导图不直接编辑。",
       quickNote: null,
       hasFullDetail: false,
@@ -640,9 +640,9 @@ export function buildMakingDetail(
 
   return {
     kind: "add-card",
-    title: "回应要求 · 添加回应要求",
+    title: "做法卡 · 添加做法卡",
     quickMeta: null,
-    quickSummary: "在回应要求中加入一张卡。",
+    quickSummary: "加入一张做法卡。",
     quickHelp: "通过调整对话说明你希望增加什么要求；导图不直接编辑。",
     quickNote: null,
     hasFullDetail: false,

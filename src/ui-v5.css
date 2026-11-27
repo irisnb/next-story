@@ -1,5 +1,65 @@
 /* v5 compositions. Stateful controls keep their existing DOM and action wiring. */
 body { overflow: hidden; }
+/* Prompt engine stage two. Only these mounts are live after the v3 read boundary. */
+#module-making.engine-stage-two { padding: 0; overflow: hidden; min-height: 0; }
+.engine-page { display: flex; flex-direction: column; height: 100%; min-height: 0; width: 100%; }
+.engine-state { padding: 10px 24px; border-bottom: 1px solid #e4e4e4; font-size: 12px; }
+.engine-page nav { display: flex; gap: 10px; padding: 8px 24px; border-bottom: 1px solid #e4e4e4; }
+.engine-page .engine-types { background: #fafafa; }
+.engine-page button, .engine-dialog button { border: 1px solid #d4d4d4; border-radius: 6px; background: white; padding: 7px 12px; font: inherit; cursor: pointer; }
+.engine-page button:hover, .engine-dialog button:hover { background: #f0f0f0; }
+.engine-page nav button[aria-pressed="true"] { background: #ededed; }
+.engine-main { flex: 1; min-height: 0; overflow: auto; padding: 20px 28px; }
+.engine-main header { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 22px; }
+.engine-main header > div { min-width: 0; }
+.engine-main h2 { font-size: 22px; overflow-wrap: anywhere; }
+.engine-main h3 { font-size: 14px; margin-block: 16px 8px; }
+.engine-main p { line-height: 1.85; }
+.engine-home-nodes { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; margin-block: 24px; }
+.engine-home-nodes button { min-height: 110px; text-align: left; padding: 20px; }
+.engine-original { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.9; }
+.engine-position { padding: 15px; background: #f5f5f5; border-radius: 6px; }
+.engine-error { color: #b52b1b; padding-inline: 24px; font-size: 12px; flex: none; }
+.engine-error:empty { display: none; }
+.engine-graph { display: grid; grid-template-columns: minmax(240px,1fr) 32px 90px 32px 120px; align-items: center; gap: 8px; max-width: 1000px; margin: 20px auto; }
+.engine-sources section { border: 1px solid #ddd; border-radius: 6px; background: #fafafa; padding: 10px 18px; margin-bottom: 12px; }
+.engine-sources h3 { margin-top: 4px; }.engine-sources p { font-size: 12px; }
+.engine-assemble { background: #202020; color: white; border-radius: 6px; text-align: center; padding: 22px 8px; }
+.engine-dialog { width: min(720px,calc(100vw - 48px)); max-height: calc(100vh - 70px); padding: 0; border: 1px solid #ddd; border-radius: 8px; color: #202020; }
+.engine-dialog::backdrop { background: #0005; }
+.engine-dialog[open] { display: flex; flex-direction: column; margin: auto; }
+.engine-dialog header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 24px; border-bottom: 1px solid #ddd; }
+.engine-dialog h2 { font-size: 18px; }.engine-dialog-body { padding: 20px 24px; overflow: auto; min-height: 0; }
+.engine-dialog input { width: 100%; padding: 10px; margin-block: 8px 14px; border: 1px solid #ccc; border-radius: 6px; }
+.engine-dialog [data-results] button { display: block; width: 100%; text-align: left; margin-bottom: 7px; }
+.engine-dialog details { border-bottom: 1px solid #ddd; padding: 14px 0; }.engine-dialog summary { cursor: pointer; }
+.engine-dialog [role=alert] { color: #b52b1b; }
+.engine-card-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.engine-main[data-view="card"] > header { position: sticky; top: -16px; z-index: 1; background: white; padding-block: 12px; flex-wrap: wrap; border-bottom: 1px solid #ddd; }
+.engine-card-references { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.engine-card-references button { font-size: 12px; }
+.engine-preset-row { display: flex; align-items: center; gap: 8px; padding-block: 8px; border-bottom: 1px solid #eee; }
+.engine-preset-row label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.engine-dialog .engine-preset-row input { width: auto; margin: 0 8px 0 0; }
+.engine-preset-row button { flex: none; }
+.engine-page button, .engine-dialog button { overflow-wrap: anywhere; max-width: 100%; }
+.engine-conversation { height: min(720px, calc(100dvh - 70px)); overflow: hidden; }
+.engine-conversation > header { flex: none; }
+.engine-conversation > .engine-dialog-body { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
+.engine-conversation [data-turns] { flex: 1; min-height: 0; overflow: auto; overflow-wrap: anywhere; }
+.engine-conversation [data-turns] article { padding-block: 12px; border-bottom: 1px solid #eee; }
+.engine-composer { flex: none; border-top: 1px solid #ddd; padding-top: 10px; }
+.engine-composer textarea { display: block; width: 100%; max-height: 120px; border: 1px solid #ccc; padding: 8px; resize: vertical; }
+.engine-composer > div, .engine-session-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.engine-conversation [data-session-error] { max-height: 70px; overflow: auto; flex: none; }
+.engine-card-preview { overflow: hidden; }
+.engine-card-preview header, .engine-card-preview footer { flex: none; }
+.engine-card-preview label { display: block; margin-block: 16px; }
+.engine-card-preview textarea { display: block; width: 100%; min-height: 90px; padding: 10px; border: 1px solid #ccc; border-radius: 6px; resize: vertical; }
+.engine-card-preview textarea[data-draft-field="body"] { min-height: 180px; }
+.engine-card-preview footer { display: flex; justify-content: flex-end; gap: 12px; padding: 16px 24px; border-top: 1px solid #ddd; }
+.engine-card-preview footer button { min-width: 128px; min-height: 40px; }
+@media(max-width:1100px) { .engine-main { padding: 16px 20px; }.engine-main header { flex-wrap: wrap; }.engine-graph { grid-template-columns: minmax(200px,1fr) 24px 75px 24px 105px; }.engine-home-nodes { gap: 10px; } }
 .hidden { display: none !important; }
 button, input, textarea, select { font-family: inherit; }
 button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible, summary:focus-visible {
@@ -136,6 +196,12 @@ button:active:not(:disabled) { transform: none; }
 #module-making .making-delete-chain-btn:hover:not(:disabled) { background: var(--color-surface-hover); color: var(--color-text); }
 .making-save-confirm { width: min(640px, calc(100vw - 48px)); max-height: 80vh; overflow-y: auto; margin: auto; padding: 24px; border: var(--border-control); border-radius: var(--radius-sm); color: var(--color-text); background: white; }
 .making-save-confirm::backdrop { background: #0006; }
+.making-rename-dialog label { display: grid; gap: 8px; margin-block: 18px 12px; }
+.making-rename-dialog input { width: 100%; min-width: 0; padding: 9px 12px; border: var(--border-control); border-radius: var(--radius-sm); }
+.making-rename-dialog footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px; }
+.making-rename-dialog footer button { width: 128px; height: 40px; }
+.making-rename-error { color: var(--color-danger); }
+#module-making .making-rename-chain-btn { flex: none; white-space: nowrap; }
 .making-save-confirm p, .making-save-confirm pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.7; }
 .making-save-confirm summary { cursor: pointer; padding-block: 12px; }
 .making-save-confirm footer { display: flex; justify-content: flex-end; gap: 8px; position: sticky; bottom: -24px; padding-block: 16px; background: white; }

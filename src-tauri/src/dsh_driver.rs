@@ -66,6 +66,7 @@ pub enum SessionKind {
     #[default]
     Story,
     Making,
+    Trial,
 }
 
 /// `session_kind` 字段的省略条件：缺省值 Story 不序列化（既有路径逐字节不变）。

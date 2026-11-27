@@ -4,7 +4,7 @@ import test from "node:test";
 import { Window } from "happy-dom";
 
 import { getAppDom } from "../src/dom.ts";
-import { setupMaking, type MakingController } from "../src/making/making-module.ts";
+import { setupLegacyMaking as setupMaking, type MakingController } from "../src/making/making-module.ts";
 import { draftToCardInput, parseCardDrafts, type MakingCardDraft } from "../src/making/making-conversation.ts";
 import { createDefaultTrialWorkSource } from "../src/making/making-trial-controller.ts";
 import {
@@ -888,7 +888,7 @@ test("record loading degrades honestly on backend failures", async () => {
     assert.match(errorLine.textContent ?? "", /读取试问记录失败：磁盘错误/);
     // 面板其余四项不受影响。
     const headings = [...panel.querySelectorAll(".making-card-panel-heading")].map((node) => node.textContent);
-    assert.deepEqual(headings, ["身份", "何时用", "怎么做", "本版变化", "试问记录"]);
+    assert.deepEqual(headings, ["身份", "什么情况下用／什么情况下不用", "怎么做", "本版变化", "试问记录"]);
   } finally {
     fixture.restore();
   }

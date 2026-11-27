@@ -139,9 +139,9 @@ test("making module exposes dual tabs, graph zones, and unified detail mounts", 
   assert.match(html, /\bid="making-graph"/);
   assert.match(html, /\bid="making-zone-custom"[^>]*aria-label="自定义提示词"/);
   assert.match(html, /\bid="making-zone-scroll"[^>]*aria-label="自定义提示词内容，可滚动"/);
-  assert.match(html, /回应要求/);
+  assert.match(html, /做法卡/);
   assert.match(html, /\bid="making-card-list"/);
-  assert.match(html, /\bid="making-add-card-btn"[^>]*>＋ 添加回应要求<\/button>/);
+  assert.match(html, /\bid="making-add-card-btn"[^>]*>＋ 添加做法卡<\/button>/);
   assert.match(html, /\bid="making-base-node"/);
   assert.match(html, /<strong>公用基础提示词<\/strong><span>共用 · 只读<\/span>/);
   assert.match(html, /<span>红线<\/span><span>基本立场<\/span><span>工具<\/span><span>材料规则<\/span>/);
@@ -198,10 +198,10 @@ test("making graph keeps arrows in the wire svg only and the output block purely
   assert.doesNotMatch(makingSection, /data-step|步骤\s*[1-9一二三四五]/);
   // add-posture-slot：自定义要求分区＝说明性副标＋要求类/姿态类两组同构（静态节点）。
   assert.match(makingSection, /<p\b[^>]*\bid="making-zone-subtitle"[^>]*>规定回应的方向与说话方式</);
-  assert.match(makingSection, /<section\b[^>]*\bid="making-posture-group"[^>]*aria-label="回应风格"/);
+  assert.match(makingSection, /<section\b[^>]*\bid="making-posture-group"[^>]*aria-label="说法卡"/);
   assert.match(makingSection, /\bid="making-posture-card-count"/);
   assert.match(makingSection, /\bid="making-posture-card-list"/);
-  assert.match(makingSection, /<button\b[^>]*\bid="making-add-posture-btn"[^>]*>＋ 添加回应风格</);
+  assert.match(makingSection, /<button\b[^>]*\bid="making-add-posture-btn"[^>]*>＋ 添加说法卡</);
   const orderMentions = makingSection.match(/执行顺序/g) ?? [];
   assert.equal(orderMentions.length, 1, "「执行顺序」仅出现于阅读说明条的否定句");
   assert.match(makingSection, /箭头只表示流向组装，不表示卡片执行顺序/);

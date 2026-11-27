@@ -69,26 +69,14 @@ export interface MaterialRoundView {
   readonly sentConfirmed: boolean;
   /** 发送状态说明：区分「已确认送达」与「已组装、送达未确认」，无回执不伪造。 */
   readonly sendStateLabel: string;
-  /**
-   * 本轮预设只读行（add-making-module-core 任务 7.7）：「本轮预设：名·第N版」。
-   * 讨论档案缺失记录级 `chain_rounds` 字段（旧档案／未启用链路）时为 null，
-   * 降级不显示；无任何切换按钮。零卡轮次（`has_cards === false`，allow-empty-chain）
-   * 同样为 null——链路未附加任何内容，显示反成误导；`undefined`／`true` 照常显示。
-   */
-  readonly chainLabel: string | null;
 }
 
 /**
- * 从讨论对象上结构化读取链路轮次引用（`ChainRoundRef` 形状已在
- * `./types.ts` 单一定义并与后端锁定契约对齐）。字段名按锁定契约
- * `chain_rounds` 读取，缺失（旧档案／未启用链路）降级为空数组。
+ * 「本轮预设」行已随阶段 2.9（rework-prompt-engine-cards design D13）整体
+ * 下线：逐轮链路记录停写停显，旧档案既有 `chain_rounds` 字段经
+ * `conversationFromRecord`／`readonlyConversationView` 原样携带（保存不丢），
+ * 本视图不再消费（present 时不渲染、不报错——旧档案容忍）。
  */
-function chainRoundsOf(
-  conversation: ReadonlyTemporaryConversation | null,
-): readonly ChainRoundRef[] {
-  if (!conversation) return [];
-  return conversation.chain_rounds ?? [];
-}
 
 /** 「本次参考了什么」轻量说明的显示数据。 */
 export interface MaterialView {
@@ -227,16 +215,11 @@ export function buildMaterialView(
     list.push(entry);
     onDemandByTurn.set(entry.turn_index, list);
   }
-  // 链路轮次引用（任务 7.7）：按 turn_index 映射到对应轮分组（同构分轮模式）；
-  // 同轮多条时以后写入的为准（后端每轮窄更新一条）。
-  const chainByTurn = new Map<number, ChainRoundRef>();
-  for (const entry of chainRoundsOf(conversation)) {
-    chainByTurn.set(entry.turn_index, entry);
-  }
+  // 逐轮链路记录（chain_rounds）已停显（阶段 2.9，design D13）：旧档案字段
+  // 经 conversationFromRecord／readonlyConversationView 原样携带，本视图不消费。
   const allTurns = [...new Set([
     ...byTurn.keys(),
     ...onDemandByTurn.keys(),
-    ...chainByTurn.keys(),
   ])].sort((a, b) => a - b);
 
   let hiddenSourceCount = 0;
@@ -276,7 +259,6 @@ export function buildMaterialView(
     }
     const limited = focusEntry?.search_limited === true;
     const sentConfirmed = entries.some((entry) => entry.sent_confirmed === true);
-    const chainEntry = chainByTurn.get(turnIndex);
     rounds.push({
       roundLabel: turnIndex === 0 ? "首轮" : `第 ${turnIndex} 轮`,
       sources,
@@ -288,9 +270,6 @@ export function buildMaterialView(
       sendStateLabel: sentConfirmed
         ? "发送状态：已确认送达模型服务（已观测到模型回应）"
         : "发送状态：已组装进请求，送达未确认（未观测到模型回应）",
-      chainLabel: chainEntry && chainEntry.has_cards !== false
-        ? `本轮预设：${chainEntry.chain_name}·第${chainEntry.version_index}版`
-        : null,
     });
   }
 

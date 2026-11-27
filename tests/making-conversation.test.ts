@@ -4,7 +4,7 @@ import test from "node:test";
 import { Window } from "happy-dom";
 
 import { getAppDom } from "../src/dom.ts";
-import { setupMaking, type MakingController } from "../src/making/making-module.ts";
+import { setupLegacyMaking as setupMaking, type MakingController } from "../src/making/making-module.ts";
 import type { MakingTrialLauncher } from "../src/making/making-session-controller.ts";
 import {
   buildChainStatusMessage,
@@ -134,7 +134,7 @@ test("parseCardDrafts reads the posture type field and carries it into CardInput
 
   // 确认预览与徽标文案共用类型标注。
   const view = buildCardDraftPanelView(drafts, "情节探索");
-  assert.match(view!.saveConfirm, /卡名「傲娇搭档」（姿态卡）/);
+  assert.match(view!.saveConfirm, /卡名「傲娇搭档」（说法卡）/);
 });
 
 test("title derivation truncates and falls back honestly", () => {
@@ -180,10 +180,10 @@ test("chain status preamble lists the latest version in full and degrades honest
   const text = buildChainStatusMessage(chain);
   assert.match(text, /^【预设现状】/);
   assert.match(text, /最新版本是第 2 版，共 2 张卡/);
-  assert.match(text, /要求卡「反差」/);
+  assert.match(text, /做法卡「反差」/);
   assert.ok(text.includes("适用：a\n不适用：b"), "触发描述全文（含负例行）");
   assert.ok(text.includes("正文一"), "正文全文");
-  assert.match(text, /姿态卡「傲娇」/, "缺省 slot_type＝要求卡，posture＝姿态卡");
+  assert.match(text, /说法卡「傲娇」/, "类型按 slot_type 标注（缺省＝做法卡，posture＝说法卡）");
   assert.ok(!text.includes("旧卡"), "旧版本卡片不进附言");
   assert.match(text, /用途说明：此清单供起草参考——并存或修改时草稿须完整重述全部卡。/);
 });
@@ -768,12 +768,12 @@ test("the draft panel badges each card with its type and saves posture slot_type
     await typeAndSend(fixture, "想要一个傲娇姿态");
     await flushPromises();
 
-    // 草稿面板逐卡类型徽标：姿态卡明确标注（不与要求卡混淆）。
+    // 草稿面板逐卡类型徽标：说法卡明确标注（不与做法卡混淆）。
     const panel = fixture.document.querySelector(".making-draft-panel");
     assert.ok(panel, "草稿面板已渲染");
     const badge = panel.querySelector(".making-draft-type");
     assert.ok(badge, "类型徽标已渲染");
-    assert.equal(badge.textContent, "回应风格");
+    assert.equal(badge.textContent, "说法卡");
     assert.equal(badge.classList.contains("is-posture"), true);
     assert.match(panel.textContent ?? "", /卡名：傲娇搭档/);
 
@@ -915,7 +915,7 @@ test("driver loss ends open making sessions and recovery notice shows", async ()
 
 test("a new session auto-sends the chain status preamble with full card texts", async () => {
   const chain = chainOf("情节探索");
-  // 第 2 版（最新）：要求卡（多行触发描述）＋姿态卡；第 1 版的旧卡不进附言。
+  // 第 2 版（最新）：做法卡（多行触发描述）＋说法卡；第 1 版的旧卡不进附言。
   chain.versions.push({
     id: nextId("chainver"),
     index: 2,
@@ -951,13 +951,13 @@ test("a new session auto-sends the chain status preamble with full card texts", 
     const text = String(send.args?.text);
     assert.match(text, /^【预设现状】/);
     assert.match(text, /第 2 版/, "取最新版本（末位）");
-    assert.match(text, /要求卡「反差与反转」/);
+    assert.match(text, /做法卡「反差与反转」/);
     assert.ok(
       text.includes("适用：探索情节可能性时\n不适用：只讨论台词情绪时"),
       "触发描述全文（含负例行）",
     );
     assert.ok(text.includes("先指出当前场景的人物动机，再给两种可能走向，由用户决定。"), "正文全文");
-    assert.match(text, /姿态卡「傲娇搭档」/, "类型按 slot_type 标注（缺省＝要求卡）");
+    assert.match(text, /说法卡「傲娇搭档」/, "类型按 slot_type 标注（缺省＝做法卡）");
     assert.ok(text.includes("你的出场姿态：嘴硬心软；底线不换皮。"));
     assert.doesNotMatch(text, /「卡」/, "第 1 版旧卡不进附言");
     assert.match(text, /供起草参考/, "用途说明在场");
@@ -994,10 +994,10 @@ test("a new session on a versionless chain notes the honest status and stays usa
     // 会话照常可用：用户可直接口述，第二轮正常发送。
     assert.equal((elementOf(fixture, "making-conversation-input") as HTMLTextAreaElement).disabled, false);
     fixture.backend.nextReply = "好的，说说你想加什么。";
-    await typeAndSend(fixture, "我想要一张要求卡");
+    await typeAndSend(fixture, "我想要一张做法卡");
     const sends = fixture.backend.calls.filter((call) => call.cmd === "making_send_message");
     assert.equal(sends.length, 2);
-    assert.equal(sends[1]?.args?.text, "我想要一张要求卡");
+    assert.equal(sends[1]?.args?.text, "我想要一张做法卡");
   } finally {
     fixture.restore();
   }

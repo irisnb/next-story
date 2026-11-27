@@ -62,6 +62,13 @@ window.addEventListener("DOMContentLoaded", () => {
   // 文档列举与默认关注文档沿用默认实现。
   const defaultTrialWork = createDefaultTrialWorkSource();
   const making = setupMaking(dom.making, {
+    trialFocus: () => {
+      const project_path = editor.getProjectPath();
+      const document_id = editor.getCurrentDocumentId();
+      const current = editor.getCurrentEditor();
+      if (!project_path || !document_id || !current) return null;
+      return { project_path, document_id, document_version: currentDocumentVersion(editor), snapshot: canonicalNotebookJson(current.getDocument()) };
+    },
     trialWork: {
       ...defaultTrialWork,
       async resolve() {

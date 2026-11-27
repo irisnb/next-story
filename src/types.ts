@@ -272,9 +272,11 @@ export interface RoundProvenanceEntry {
 }
 
 /**
- * 一轮链路轮次引用（add-making-module-core 任务 7.7，字段名按锁定契约不可变）：
- * 后端在轮次发起时冻结、随成功结果返回给前端，供讨论对象活显示「本轮链路」行；
- * 讨论档案的记录级 `chain_rounds` 条目与该形状同构（由后端窄更新写入档案）。
+ * 一轮链路轮次引用（历史字段，add-making-module-core 任务 7.7，字段名按锁定
+ * 契约不可变）：讨论档案记录级 `chain_rounds` 条目的形状。阶段 2.9
+ * （rework-prompt-engine-cards design D13）起停写停显：成功轮不再生成该记录，
+ * 结果载荷不再回传；此类型仅用于旧档案字段的读取与整档保存时的原样携带
+ * （显示层不再消费）。
  */
 export interface ChainRoundRef {
   /** 所属轮次（首轮为 0，与 `MaterialProvenance::turn_index` 同一约定）。 */
@@ -295,8 +297,8 @@ export interface ChainRoundRef {
 /**
  * AI 生成命令的窄返回。命令始终成功返回该枚举，
  * 便于前端在不依赖 Tauri 错误序列化细节的情况下区分成功与失败。
- * `chain_round`（可选，单条同形记录）：本轮发起时冻结的启用链路引用；
- * 缺席表示本轮未启用链路（或旧后端），显示层降级为不显示。
+ * `chain_round` 回传字段已随阶段 2.9（design D13）移除：成功轮不再生成
+ * 链路轮次记录，旧档案既有 `chain_rounds` 字段由档案层原样保留。
  */
 export type GenerateAiResult =
   | {
@@ -304,6 +306,5 @@ export type GenerateAiResult =
       content: string;
       provenance?: RoundProvenanceEntry[];
       sent_confirmed?: boolean;
-      chain_round?: ChainRoundRef;
     }
   | { ok: false; error: GenerateAiError };

@@ -36,6 +36,18 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
 
+// 独立卡片存储原语（rework-prompt-engine-cards 阶段二首批 2.1–2.4，design D2/D3）：
+// 无状态路径驱动，不接库锁／应用数据目录／自动迁移；命令集成属后续车道。
+pub mod card_store;
+
+// 旧库一次性迁移（rework-prompt-engine-cards 阶段二 2.6，design D5）：显式传入
+// making-module 根执行；不接启动自动迁移与库锁，集成属后续车道。
+pub mod migration_v3;
+
+// 提示词引擎生产读写（rework-prompt-engine-cards 阶段二：engine_* 命令族与
+// 写作侧一致快照；全部经 ChainLibraryStore 的同一把库锁执行）。
+pub mod engine;
+
 // ========== 常量 ==========
 
 /// 应用本地数据目录下的链路库子目录名。
@@ -150,6 +162,13 @@ pub struct RequirementCard {
     /// （姿态卡）。缺省要求卡：v1 数据无该字段，向前兼容视为全要求卡。
     #[serde(default = "default_requirement")]
     pub slot_type: String,
+    /// 做法卡适用情形（rework-prompt-engine-cards：独立卡存储的 `use_when`，
+    /// 写作侧快照用现有结构携带；缺省 `None`＝旧卡／说法卡，向前兼容）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub use_when: Option<String>,
+    /// 做法卡不适用情形（同上；缺省 `None`＝旧卡／说法卡）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avoid_when: Option<String>,
 }
 
 /// 试问证据引用（证据全文在 `trials/<id>.json`，跟链路走、不进作品文件夹）。
@@ -305,6 +324,22 @@ pub enum ChainLibraryError {
     TrialTooLarge { actual_bytes: u64 },
     /// 试问记录内容无效（标识 / 前缀 / 必填字段缺失等），未保存。
     InvalidTrial { reason: String },
+    /// 提示词引擎：预设不存在（rework-prompt-engine-cards 阶段二命令族）。
+    PresetNotFound { preset_id: String },
+    /// 提示词引擎：卡片不存在（可能已被删除，或首次保存未完成）。
+    CardNotFound { card_id: String },
+    /// 提示词引擎：指定的历史版本不存在于该卡。
+    CardHistoryNotFound { card_id: String, seq: u64 },
+    /// 提示词引擎：启用被拒——预设合计超过 12000 字上限（chain-library 规格：
+    /// 合计上限仅在启用时校验；在用预设不变）。
+    PresetTotalTooLarge { total: usize, limit: usize },
+    /// 提示词引擎：回到这一版的基线失效——确认前卡片已被修改，停止操作
+    /// 提示重新确认（不静默覆盖、不静默合并）。
+    RestoreBaselineStale { card_id: String },
+    /// 提示词引擎：新布局状态冲突（迁移判定分支三），不自动处理。
+    EngineLayoutConflict { detail: String },
+    /// 提示词引擎：卡片／迁移底层错误的中文化桥接（保留底层完整文案）。
+    Engine(String),
 }
 
 impl std::fmt::Display for ChainLibraryError {
@@ -361,6 +396,29 @@ impl std::fmt::Display for ChainLibraryError {
             ),
             ChainLibraryError::InvalidTrial { reason } => {
                 write!(f, "试问记录无效: {reason}")
+            }
+            ChainLibraryError::PresetNotFound { preset_id } => {
+                write!(f, "预设不存在或已被删除: {preset_id}")
+            }
+            ChainLibraryError::CardNotFound { card_id } => {
+                write!(f, "卡片不存在或已被删除: {card_id}")
+            }
+            ChainLibraryError::CardHistoryNotFound { card_id, seq } => {
+                write!(f, "卡片 {card_id} 下不存在历史版本 {seq}")
+            }
+            ChainLibraryError::PresetTotalTooLarge { total, limit } => write!(
+                f,
+                "启用被拒绝：预设合计 {total} 字已超过 {limit} 字上限；请先精简卡片后再启用（当前在用预设保持不变）"
+            ),
+            ChainLibraryError::RestoreBaselineStale { card_id } => {
+                write!(f, "这张卡在确认前已被修改（基线失效）：请重新查看当前原文后再试（{card_id}）")
+            }
+            ChainLibraryError::EngineLayoutConflict { detail } => write!(
+                f,
+                "预设库状态冲突（{detail}）：疑似手动恢复或文件被改动，未自动处理；请人工核对后重试"
+            ),
+            ChainLibraryError::Engine(message) => {
+                write!(f, "提示词引擎读写失败: {message}")
             }
         }
     }
@@ -702,6 +760,10 @@ fn save_version_in_dir(
                 trigger_desc: card.trigger_desc.clone(),
                 body: card.body.clone(),
                 slot_type: card.slot_type.clone(),
+                // 旧命令入参不含独立适用情形两项（保存经 CardInput 触发描述
+                // 整段承载）；快照侧字段保持缺省，向前兼容。
+                use_when: None,
+                avoid_when: None,
             })
             .collect(),
         change_note: change_note.trim().to_string(),
@@ -740,6 +802,9 @@ fn first_version_from_inputs(cards: &[CardInput], change_note: &str) -> ChainVer
                 trigger_desc: card.trigger_desc.clone(),
                 body: card.body.clone(),
                 slot_type: card.slot_type.clone(),
+                // 同 save_version_in_dir：旧命令入参不含独立适用情形两项。
+                use_when: None,
+                avoid_when: None,
             })
             .collect(),
         change_note: change_note.trim().to_string(),

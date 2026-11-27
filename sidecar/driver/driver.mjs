@@ -299,7 +299,7 @@ async function createAgentFor(session, seed) {
       // 工具面四件套注册在 Agent 私有作用域（任务 5.1）；实现只桥接宿主。
       // 制作助手会话（design D4）：跳过注册——模型工具面根本不出现 story
       // 四件套（「看得到但调用失败」不如干净不见）；宿主侧另有失败关闭兜底。
-      if (session.sessionKind !== "making") {
+      if (session.sessionKind === "story") {
         registerStoryTools(agentCtx, session);
       }
     },
@@ -467,7 +467,7 @@ async function handleCommand(cmd) {
         id: sid, systemPrompt: typeof cmd.system_prompt === "string" ? cmd.system_prompt : "",
         // 会话种类（add-making-module-core 任务 2.2，design D4）：缺省 "story"
         // （旧宿主兼容）；"making" 时 createAgentFor 跳过 story 工具注册。
-        sessionKind: cmd.session_kind === "making" ? "making" : "story",
+        sessionKind: cmd.session_kind ?? "story",
         agent: null, handle: null, busy: false, cancelRequested: false, seedTurns: [],
         // 工具桥接状态：当前轮消息身份 + 挂起的工具调用（call_id → 落定器）。
         currentMessageId: null, pendingToolCalls: new Map(),
@@ -505,7 +505,7 @@ async function handleCommand(cmd) {
     }
     case "send_message": {
       const session = sessions.get(sid);
-      if (!session) return emit({ type: "error", session_id: sid, code: "session_not_found", message: "会话不存在" });
+      if (!session) return emit({ type: "error", session_id: sid, message_id: cmd.message_id, code: "session_not_found", message: "会话不存在" });
       if (session.busy) return emit({ type: "error", session_id: sid, message_id: cmd.message_id, code: "busy", message: "当前会话已有生成中的请求" });
       if (typeof cmd.text !== "string" || cmd.text.trim() === "") return emit({ type: "error", session_id: sid, message_id: cmd.message_id, code: "bad_request", message: "消息不能为空" });
       if (!session.agent) await createAgentFor(session, undefined);
@@ -544,7 +544,7 @@ async function handleCommand(cmd) {
     }
     case "cancel_message": {
       const session = sessions.get(sid);
-      if (!session?.agent) return emit({ type: "error", session_id: sid, code: "session_not_found", message: "会话不存在" });
+      if (!session?.agent) return emit({ type: "error", session_id: sid, message_id: cmd.message_id, code: "session_not_found", message: "会话不存在" });
       session.cancelRequested = true;
       // 等待工具结果 / 等待授权的轮次同样可被取消（任务 5.3）：落定挂起调用，
       // 让轮次随中止信号收束，不再回填结果。

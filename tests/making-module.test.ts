@@ -11,16 +11,12 @@ import {
   readonlyConversationView,
   type ReadonlyTemporaryConversation,
 } from "../src/ai-panel-conversation.ts";
-import {
-  initialAiPanelCoreState,
-  reduceAiPanelState,
-} from "../src/ai-panel-reducer.ts";
 import { AiPanelState } from "../src/ai-panel-state.ts";
 import { setupAiRequestGateway } from "../src/ai-feature-request-gateway.ts";
 import type { AiFeatureContext } from "../src/ai-feature-context.ts";
 import type { ConversationRecord } from "../src/conversation-archive.ts";
 import type { ChainRoundRef, GenerateAiResult } from "../src/types.ts";
-import { setupMaking, type MakingController } from "../src/making/making-module.ts";
+import { setupLegacyMaking as setupMaking, type MakingController } from "../src/making/making-module.ts";
 import {
   buildCardPanelView,
   buildChainLibraryRows,
@@ -65,7 +61,7 @@ function version(
     id: nextId("chainver"),
     index,
     created_at: `2026-10-06T00:00:0${index}Z`,
-    // 未指定 slotType 时不写字段＝存量 v1 数据形状（读取视为要求卡）。
+    // 未指定 slotType 时不写字段＝存量 v1 数据形状（读取视为做法卡）。
     cards: cards.map((card) => ({
       id: nextId("card"),
       title: card.title,
@@ -298,14 +294,14 @@ test("map view carries the three isomorphic zones with unified naming", () => {
   assert.equal(view.customZone.affordanceLabel, "可改 · 可加");
   // 说明性副标（add-posture-slot）：不构成分区第二名称。
   assert.equal(view.customZone.subtitle, "规定回应的方向与说话方式");
-  // 两组同级：要求类（现行）＋姿态类（无姿态卡时组在、卡行空）。
-  assert.equal(view.customZone.requirementGroup.slotTitle, "回应要求");
+  // 两组同级：做法卡类（现行）＋说法卡类（无说法卡时组在、卡行空）。
+  assert.equal(view.customZone.requirementGroup.slotTitle, "做法卡");
   assert.equal(view.customZone.requirementGroup.cardCountLabel, "· 2 张卡");
   assert.deepEqual(
     view.customZone.requirementGroup.cards.map((card) => card.title),
     ["反差与反转", "保留不同可能"],
   );
-  assert.equal(view.customZone.postureGroup.slotTitle, "回应风格");
+  assert.equal(view.customZone.postureGroup.slotTitle, "说法卡");
   assert.equal(view.customZone.postureGroup.cardCountLabel, "· 0 张卡");
   assert.deepEqual(view.customZone.postureGroup.cards, []);
   assert.equal(view.baseZone.heading, "公用基础提示词");
@@ -325,7 +321,7 @@ test("map view carries the three isomorphic zones with unified naming", () => {
 });
 
 test("map view splits requirement and posture cards into their slot groups", () => {
-  // 同一版本并存：两张要求卡＋一张姿态卡（存量无类型字段的要求卡视为要求类）。
+  // 同一版本并存：两张做法卡＋一张说法卡（存量无类型字段的做法卡视为做法卡类）。
   const v = version(2, [
     { title: "反差与反转", trigger: "适用：x" },
     { title: "傲娇搭档", trigger: "适用：日常陪想全程", body: "正文", slotType: "posture" },
@@ -336,28 +332,28 @@ test("map view splits requirement and posture cards into their slot groups", () 
   assert.deepEqual(
     view.customZone.requirementGroup.cards.map((card) => card.title),
     ["反差与反转", "保留不同可能"],
-    "要求组只含要求卡，顺序稳定",
+    "做法卡组只含做法卡，顺序稳定",
   );
   assert.deepEqual(
     view.customZone.postureGroup.cards.map((card) => card.title),
     ["傲娇搭档"],
-    "姿态组呈现姿态卡卡行",
+    "说法卡组呈现说法卡卡行",
   );
   assert.equal(view.customZone.requirementGroup.cardCountLabel, "· 2 张卡");
   assert.equal(view.customZone.postureGroup.cardCountLabel, "· 1 张卡");
 
-  // 纯姿态版本允许：要求组空态说明限定要求类，姿态组照常呈现。
+  // 纯姿态版本允许：做法卡组空态说明限定做法卡类，说法卡组照常呈现。
   const pure = version(1, [
     { title: "傲娇搭档", trigger: "适用：日常陪想全程", body: "正文", slotType: "posture" },
   ]);
   const chainB = chain("纯姿态", [pure]);
   const pureView = buildMakingMapView(library([chainB]), chainB.id, pure.id)!;
   assert.deepEqual(pureView.customZone.requirementGroup.cards, []);
-  assert.match(pureView.customZone.requirementGroup.emptyNote, /还没有回应要求/);
+  assert.match(pureView.customZone.requirementGroup.emptyNote, /还没有做法卡/);
 });
 
 test("map view lists multiple posture cards side by side with honest counts", () => {
-  // 2026-10-07 修订：姿态卡每版本可多张——三张并列呈现卡行，计数如实。
+  // 2026-10-07 修订：说法卡每版本可多张——三张并列呈现卡行，计数如实。
   const v = version(2, [
     { title: "傲娇搭档", trigger: "适用：日常陪想全程", body: "正文一", slotType: "posture" },
     { title: "反差与反转", trigger: "适用：x" },
@@ -369,22 +365,22 @@ test("map view lists multiple posture cards side by side with honest counts", ()
   assert.deepEqual(
     view.customZone.postureGroup.cards.map((card) => card.title),
     ["傲娇搭档", "吐槽视角", "冷面旁观"],
-    "多张姿态卡并列呈现卡行，顺序稳定",
+    "多张说法卡并列呈现卡行，顺序稳定",
   );
   assert.equal(view.customZone.postureGroup.cardCountLabel, "· 3 张卡");
   assert.deepEqual(
     view.customZone.requirementGroup.cards.map((card) => card.title),
     ["反差与反转"],
-    "要求组不受姿态卡多张影响",
+    "做法卡组不受说法卡多张影响",
   );
 
   // 区级详情如实计数并列出全部卡名；「添加」恒提供两类目标（有卡可继续追加）。
   const zone = buildMakingDetail(library([chainA]), chainA.id, v.id, { kind: "custom-zone" })!;
-  assert.equal(zone.quickMeta, "回应要求 · 1 张卡；回应风格 · 3 张卡");
+  assert.equal(zone.quickMeta, "做法卡 · 1 张卡；说法卡 · 3 张卡");
   assert.equal(zone.quickSummary, "反差与反转、傲娇搭档、吐槽视角、冷面旁观。");
   assert.deepEqual(
     zone.actions!.map((action) => action.label),
-    ["请提示词助手添加回应要求", "请提示词助手添加回应风格"],
+    ["请提示词助手添加做法卡", "请提示词助手添加说法卡"],
   );
 });
 
@@ -539,7 +535,7 @@ test("card panel carries the full body and the five required items", () => {
   const chainA = chain("情节探索", [v1]);
   const panel = buildCardPanelView(library([chainA]), chainA.id, v1.id, v1.cards[0])!;
   assert.match(panel.identity, /卡名「反差与反转」/);
-  assert.match(panel.identity, /插槽：回应要求/);
+  assert.match(panel.identity, /插槽：做法卡/);
   assert.match(panel.identity, /情节探索·第1版/);
   assert.equal(panel.whenToUse, "适用：a\n不适用：b");
   assert.equal(panel.howTo, body, "正文全文透传，不做概括");
@@ -558,11 +554,11 @@ test("posture card panel shows its slot, stored description, and the fixed note"
   ]);
   const chainA = chain("情节探索", [v]);
   const panel = buildCardPanelView(library([chainA]), chainA.id, v.id, v.cards[0])!;
-  // 身份行插槽＝姿态类；「何时用」＝所存描述＋固定说明（不自动切换）；「怎么做」正文原样。
-  assert.match(panel.identity, /插槽：回应风格/);
+  // 身份行插槽＝说法卡类；「什么情况下用」＝所存描述＋固定说明（不自动切换）；「怎么做」正文原样。
+  assert.match(panel.identity, /插槽：说法卡/);
   assert.match(panel.whenToUse, /^适用：日常陪想全程/);
   assert.match(panel.whenToUse, /供你判断何时选择此姿态，不会据此自动切换/);
-  assert.equal(panel.howTo, body, "姿态卡正文原样，不概括不改写");
+  assert.equal(panel.howTo, body, "说法卡正文原样，不概括不改写");
 });
 
 test("detail model unifies the three clickable sources with per-source operability", () => {
@@ -577,16 +573,16 @@ test("detail model unifies the three clickable sources with per-source operabili
   const card = buildMakingDetail(data, chainA.id, v3.id, { kind: "card", cardId: v3.cards[0].id })!;
   assert.equal(card.kind, "card");
   assert.equal(card.title, "反差与反转");
-  assert.equal(card.quickMeta, "摘要 · 回应要求 · 情节探索·第3版");
+  assert.equal(card.quickMeta, "摘要 · 做法卡 · 情节探索·第3版");
   assert.equal(card.quickSummary, "适用：探索情节可能性时");
   assert.equal(card.quickHelp, "不适用：只讨论台词情绪时");
-  assert.equal(card.quickNote, null, "要求卡不带姿态固定说明");
+  assert.equal(card.quickNote, null, "做法卡不带姿态固定说明");
   assert.equal(card.hasFullDetail, true);
-  assert.equal(card.eyebrow, "回应要求 / 反差与反转");
+  assert.equal(card.eyebrow, "做法卡 / 反差与反转");
   assert.equal(card.card!.howTo, "正文", "怎么做＝完整正文");
   assert.deepEqual(
     card.actions!.map((action) => action.label),
-    ["请提示词助手修改", "删除卡片", "请提示词助手添加回应要求"],
+    ["请提示词助手修改", "删除卡片", "请提示词助手添加做法卡"],
   );
   assert.equal(card.actions![0].cardTitle, "反差与反转");
   assert.equal(card.actions![2].cardTitle, null, "添加落在插槽层");
@@ -596,7 +592,7 @@ test("detail model unifies the three clickable sources with per-source operabili
     kind: "card",
     cardId: chainA.versions[2].cards[0].id,
   })!;
-  assert.equal(draft.quickMeta, "摘要 · 回应要求 · 情节探索·第4版 · 尚未启用");
+  assert.equal(draft.quickMeta, "摘要 · 做法卡 · 情节探索·第4版 · 尚未启用");
 
   // 固定底座／每轮动态：只读、无任何操作或配置控件，但有完整详情入口。
   const base = buildMakingDetail(data, chainA.id, v3.id, { kind: "base" })!;
@@ -621,26 +617,26 @@ test("detail model unifies the three clickable sources with per-source operabili
   // 自定义要求区／添加说明：快捷小窗说明＋「添加」操作；无全页形态。
   const zone = buildMakingDetail(data, chainA.id, v3.id, { kind: "custom-zone" })!;
   assert.equal(zone.title, "自定义提示词 · 可改 · 可加");
-  assert.equal(zone.quickMeta, "回应要求 · 2 张卡；回应风格 · 0 张卡");
+  assert.equal(zone.quickMeta, "做法卡 · 2 张卡；说法卡 · 0 张卡");
   assert.equal(zone.hasFullDetail, false);
-  // 无姿态卡时：区级「添加」明确两类目标（要求卡＋姿态卡）。
+  // 无说法卡时：区级「添加」明确两类目标（做法卡＋说法卡）。
   assert.deepEqual(
     zone.actions!.map((action) => action.label),
-    ["请提示词助手添加回应要求", "请提示词助手添加回应风格"],
+    ["请提示词助手添加做法卡", "请提示词助手添加说法卡"],
   );
 
   const add = buildMakingDetail(data, chainA.id, v3.id, { kind: "add-card" })!;
-  assert.equal(add.title, "回应要求 · 添加回应要求");
+  assert.equal(add.title, "做法卡 · 添加做法卡");
   assert.equal(add.hasFullDetail, false);
   assert.deepEqual(add.actions!.map((action) => action.action), ["add"]);
 
   const addPosture = buildMakingDetail(data, chainA.id, v3.id, { kind: "add-posture-card" })!;
-  assert.equal(addPosture.title, "回应风格 · 添加回应风格");
+  assert.equal(addPosture.title, "说法卡 · 添加说法卡");
   assert.equal(addPosture.hasFullDetail, false);
-  assert.equal(addPosture.quickSummary, "在回应风格中加入一张卡（每版本可多张）。");
+  assert.equal(addPosture.quickSummary, "加入一张说法卡（每版本可多张）。");
   assert.deepEqual(
     addPosture.actions!.map((action) => action.label),
-    ["请提示词助手添加回应风格"],
+    ["请提示词助手添加说法卡"],
   );
 
   // 来源失效（卡片不存在）：诚实返回 null。
@@ -657,22 +653,22 @@ test("posture card detail names its slot and omits the posture add entry", () =>
   const postureCard = v.cards[1]!;
 
   const detail = buildMakingDetail(data, chainA.id, v.id, { kind: "card", cardId: postureCard.id })!;
-  assert.equal(detail.quickMeta, "摘要 · 回应风格 · 情节探索·第2版 · 尚未启用");
-  assert.equal(detail.eyebrow, "回应风格 / 傲娇搭档");
+  assert.equal(detail.quickMeta, "摘要 · 说法卡 · 情节探索·第2版 · 尚未启用");
+  assert.equal(detail.eyebrow, "说法卡 / 傲娇搭档");
   assert.equal(detail.quickNote, "供你判断何时选择此姿态，不会据此自动切换");
-  // 已有姿态卡：卡片详情不提供「添加」入口（修改／删除照常，均转制作对话）。
+  // 已有说法卡：卡片详情不提供「添加」入口（修改／删除照常，均转制作对话）。
   assert.deepEqual(
     detail.actions!.map((action) => action.label),
     ["请提示词助手修改", "删除卡片"],
   );
   assert.equal(detail.actions![0].cardTitle, "傲娇搭档");
 
-  // 有姿态卡时区级「添加」仍提供两类目标（2026-10-07 修订：姿态卡可多张、可继续追加）。
+  // 有说法卡时区级「添加」仍提供两类目标（2026-10-07 修订：说法卡可多张、可继续追加）。
   const zone = buildMakingDetail(data, chainA.id, v.id, { kind: "custom-zone" })!;
-  assert.equal(zone.quickMeta, "回应要求 · 1 张卡；回应风格 · 1 张卡");
+  assert.equal(zone.quickMeta, "做法卡 · 1 张卡；说法卡 · 1 张卡");
   assert.deepEqual(
     zone.actions!.map((action) => action.label),
-    ["请提示词助手添加回应要求", "请提示词助手添加回应风格"],
+    ["请提示词助手添加做法卡", "请提示词助手添加说法卡"],
   );
 });
 
@@ -686,15 +682,15 @@ test("detail transfer prefill names the action and the target card", () => {
     "请提示词助手删除「反差与反转」：",
   );
   assert.equal(
-    makingTransferPrefill({ action: "add", label: "请提示词助手添加回应要求", cardTitle: null }),
-    "请提示词助手添加回应要求：",
+    makingTransferPrefill({ action: "add", label: "请提示词助手添加做法卡", cardTitle: null }),
+    "请提示词助手添加做法卡：",
   );
-  // 「添加」明确目标卡类型：姿态类入口的预填写明姿态卡。
+  // 「添加」明确目标卡类型：说法卡类入口的预填写明说法卡。
   assert.equal(
-    makingTransferPrefill({ action: "add", label: "请提示词助手添加回应风格", cardTitle: null }),
-    "请提示词助手添加回应风格：",
+    makingTransferPrefill({ action: "add", label: "请提示词助手添加说法卡", cardTitle: null }),
+    "请提示词助手添加说法卡：",
   );
-  // 姿态卡的修改／删除照常点名目标卡。
+  // 说法卡的修改／删除照常点名目标卡。
   assert.equal(
     makingTransferPrefill({ action: "modify", label: "请提示词助手修改", cardTitle: "傲娇搭档" }),
     "请提示词助手修改「傲娇搭档」：",
@@ -709,7 +705,7 @@ test("chain deletion wording states scope and irreversibility", () => {
   assert.match(message, /作品正文与日常讨论不受影响/);
 });
 
-// ========== 「本次参考了什么」的本轮链路行（任务 7.7） ==========
+// ========== 「本次参考了什么」的「本轮预设」行已下线（阶段 2.9，design D13） ==========
 
 function conversationWithChainRounds(
   chainRounds?: readonly ChainRoundRef[],
@@ -736,28 +732,28 @@ function conversationWithChainRounds(
   } as unknown as ReadonlyTemporaryConversation;
 }
 
-test("material view maps chain rounds by turn index with the locked field shape", () => {
-  const view = buildMaterialView(conversationWithChainRounds([
+test("material view renders no preset row and tolerates legacy chain rounds", () => {
+  // 旧档案携带 chain_rounds（含 has_cards 两种取值）：视图照常构建、不报错、
+  // 不渲染任何预设行（旧档案容忍：字段存在不消费）；轮次分组只由材料出处
+  // 与按需补读出处驱动。
+  const withRounds = buildMaterialView(conversationWithChainRounds([
     { turn_index: 0, chain_id: "chain-1", chain_name: "情节探索", version_index: 3 },
-    { turn_index: 1, chain_id: "chain-1", chain_name: "情节探索", version_index: 4 },
+    { turn_index: 1, chain_id: "chain-1", chain_name: "情节探索", version_index: 4, has_cards: false },
   ]))!;
-  assert.equal(view.unavailable, false);
-  assert.equal(view.rounds.length, 2);
-  assert.equal(view.rounds[0].chainLabel, "本轮预设：情节探索·第3版");
-  assert.equal(view.rounds[1].chainLabel, "本轮预设：情节探索·第4版");
-  // 材料出处行不受链路行影响（同构并存）。
-  assert.equal(view.rounds[0].sources.length, 1);
-});
+  assert.equal(withRounds.unavailable, false);
+  assert.equal(withRounds.rounds.length, 2);
+  for (const round of withRounds.rounds) {
+    assert.ok(!("chainLabel" in round), "本轮预设行已下线（round 不携带 chainLabel）");
+  }
+  assert.equal(withRounds.rounds[0].sources.length, 1, "材料出处行照常呈现");
 
-test("material view degrades chain line to hidden when the record lacks chain rounds", () => {
-  const view = buildMaterialView(conversationWithChainRounds(undefined))!;
-  assert.equal(view.rounds.length, 2);
-  assert.ok(view.rounds.every((round) => round.chainLabel === null), "缺失降级不显示");
-
+  // 缺字段与空数组：同样不渲染（与携带时的显示一致——差异只在字段携带）。
+  const missing = buildMaterialView(conversationWithChainRounds(undefined))!;
+  assert.ok(missing.rounds.every((round) => !("chainLabel" in round)), "缺失降级不显示");
   const empty = buildMaterialView(conversationWithChainRounds([]))!;
-  assert.ok(empty.rounds.every((round) => round.chainLabel === null), "空数组同样不显示");
+  assert.ok(empty.rounds.every((round) => !("chainLabel" in round)), "空数组同样不显示");
 
-  // 旧档案缺材料出处（unavailable）：链路行一并降级，不虚构轮次。
+  // 旧档案缺材料出处（unavailable）：不虚构轮次。
   const legacy = buildMaterialView(conversationWithChainRounds(
     [{ turn_index: 0, chain_id: "chain-1", chain_name: "情节探索", version_index: 3 }],
     false,
@@ -766,34 +762,14 @@ test("material view degrades chain line to hidden when the record lacks chain ro
   assert.deepEqual(legacy.rounds, []);
 });
 
-test("material view keeps a chain-only round visible without inventing sources", () => {
+test("material view drops chain-only rounds from the round list", () => {
+  // 只有链路记录、没有材料出处的轮次：不再为它虚构轮次分组（旧档案字段
+  // 不驱动显示）。
   const view = buildMaterialView(conversationWithChainRounds([
     { turn_index: 2, chain_id: "chain-1", chain_name: "情节探索", version_index: 3 },
   ]))!;
   const labels = view.rounds.map((round) => round.roundLabel);
-  assert.deepEqual(labels, ["首轮", "第 1 轮", "第 2 轮"], "纯链路轮次也进入分轮视图");
-  const chainOnly = view.rounds[2];
-  assert.equal(chainOnly.chainLabel, "本轮预设：情节探索·第3版");
-  assert.equal(chainOnly.sources.length, 0, "不虚构材料出处");
-});
-
-test("material view hides the chain line for zero-card rounds (has_cards === false)", () => {
-  // 零卡轮次：不显示链路行，与无记录同路径、不报错（该轮记录仅作历史如实留存）。
-  const view = buildMaterialView(conversationWithChainRounds([
-    { turn_index: 0, chain_id: "chain-1", chain_name: "情节探索", version_index: 3, has_cards: false },
-  ]))!;
-  assert.equal(view.rounds[0].chainLabel, null);
-  assert.equal(view.rounds[0].sources.length, 1, "材料出处行不受链路行隐藏影响");
-});
-
-test("material view treats missing or true has_cards as with-cards (legacy archives)", () => {
-  // 旧档案缺字段（undefined）与显式 true：一律按有卡处理，显示行为与本变更前一致。
-  const view = buildMaterialView(conversationWithChainRounds([
-    { turn_index: 0, chain_id: "chain-1", chain_name: "情节探索", version_index: 3 },
-    { turn_index: 1, chain_id: "chain-1", chain_name: "情节探索", version_index: 4, has_cards: true },
-  ]))!;
-  assert.equal(view.rounds[0].chainLabel, "本轮预设：情节探索·第3版");
-  assert.equal(view.rounds[1].chainLabel, "本轮预设：情节探索·第4版");
+  assert.deepEqual(labels, ["首轮", "第 1 轮"], "纯链路轮次不再进入分轮视图");
 });
 
 // ========== DOM 契约（真实 index.html） ==========
@@ -846,16 +822,16 @@ test("real index.html resolves the complete making DOM contract", () => {
     assert.ok(making.zoneScroll);
     assert.ok(making.cardList);
     assert.ok(making.addCardBtn);
-    // add-posture-slot：分区副标与姿态组为 index.html 静态节点（与要求类组同构），
+    // add-posture-slot：分区副标与说法卡组为 index.html 静态节点（与做法卡类组同构），
     // 这里验证解析结果真实存在于文档且挂在正确的锚点下。
     assert.equal(making.zoneSubtitle.textContent, "规定回应的方向与说话方式");
     assert.ok(making.zoneCustom.contains(making.zoneSubtitle), "副标在分区标题下方");
     assert.ok(making.postureGroup);
-    assert.equal(making.postureGroup.getAttribute("aria-label"), "回应风格");
-    assert.ok(making.zoneScroll.contains(making.postureGroup), "姿态组在分区单一滚动区内");
+    assert.equal(making.postureGroup.getAttribute("aria-label"), "说法卡");
+    assert.ok(making.zoneScroll.contains(making.postureGroup), "说法卡组在分区单一滚动区内");
     assert.ok(making.zoneScroll.contains(making.postureCardList));
-    assert.equal(making.addPostureCardBtn.textContent, "＋ 添加回应风格");
-    assert.ok(making.addPostureCardBtn.closest(".making-card-group") === making.postureGroup, "入口归姿态组");
+    assert.equal(making.addPostureCardBtn.textContent, "＋ 添加说法卡");
+    assert.ok(making.addPostureCardBtn.closest(".making-card-group") === making.postureGroup, "入口归说法卡组");
     // 同一文档重复解析返回同一元素。
     const again = getAppDom().making;
     assert.equal(again.postureGroup, making.postureGroup);
@@ -965,6 +941,13 @@ class FakeChainStore {
         case "chain_delete": {
           this.data.chains = this.data.chains.filter((chain) => chain.id !== args?.chainId);
           if (this.data.active?.chain_id === args?.chainId) this.data.active = null;
+          return undefined as T;
+        }
+        case "chain_rename": {
+          // 重命名链路（rework-prompt-engine-cards 任务 1.3）：只改名称，不动版本与启用指针。
+          const target = this.data.chains.find((item) => item.id === args?.chainId);
+          if (!target) throw new Error("预设不存在");
+          target.name = String(args?.name ?? "");
           return undefined as T;
         }
         default:
@@ -1077,12 +1060,12 @@ test("zero-card active version shows the honest suffix in status bar and using l
 
     // 导图零卡空态（任务 3.3）：两组标题与两个常驻添加入口在场，无卡行、无占位假卡。
     const zone = makingElement(fixture, "making-zone-custom");
-    assert.match(zone.textContent ?? "", /回应要求/);
-    assert.match(zone.textContent ?? "", /回应风格/);
+    assert.match(zone.textContent ?? "", /做法卡/);
+    assert.match(zone.textContent ?? "", /说法卡/);
     assert.equal((makingElement(fixture, "making-add-card-btn") as HTMLButtonElement).hidden, false);
     assert.equal((makingElement(fixture, "making-add-posture-btn") as HTMLButtonElement).hidden, false);
-    assert.equal(fixture.document.querySelectorAll("#making-card-list .making-card-row").length, 0, "要求组无卡行");
-    assert.equal(fixture.document.querySelectorAll("#making-posture-card-list .making-card-row").length, 0, "姿态组无卡行");
+    assert.equal(fixture.document.querySelectorAll("#making-card-list .making-card-row").length, 0, "做法卡组无卡行");
+    assert.equal(fixture.document.querySelectorAll("#making-posture-card-list .making-card-row").length, 0, "说法卡组无卡行");
     assert.equal(makingElement(fixture, "making-posture-card-list").children.length, 0, "无占位假卡");
     assert.match(makingElement(fixture, "making-card-count").textContent ?? "", /· 0 张卡/);
     assert.match(makingElement(fixture, "making-posture-card-count").textContent ?? "", /· 0 张卡/);
@@ -1187,23 +1170,23 @@ test("the map renders zones, wires, and the reading notes with exact semantics",
     assert.equal(zone.getAttribute("aria-label"), "自定义提示词");
     assert.equal(makingElement(fixture, "making-custom-trigger").textContent, "自定义提示词");
     assert.match(zone.textContent ?? "", /规定回应的方向与说话方式/, "分区说明性副标呈现");
-    assert.match(zone.textContent ?? "", /回应要求/);
-    assert.match(zone.textContent ?? "", /回应风格/, "姿态组与要求组同级呈现");
+    assert.match(zone.textContent ?? "", /做法卡/);
+    assert.match(zone.textContent ?? "", /说法卡/, "说法卡组与做法卡组同级呈现");
     assert.match(makingElement(fixture, "making-card-count").textContent ?? "", /· 1 张卡/);
     assert.match(makingElement(fixture, "making-base-node").textContent ?? "", /公用基础提示词/);
     assert.match(makingElement(fixture, "making-dynamic-node").textContent ?? "", /本次问题与材料/);
     // 自定义要求区定高单一滚动：两组卡行与 ghost 都在同一滚动容器内（组内无独立滚动）。
     const scroll = makingElement(fixture, "making-zone-scroll");
     assert.equal(scroll.getAttribute("aria-label"), "自定义提示词内容，可滚动");
-    assert.ok(scroll.contains(makingElement(fixture, "making-card-list")), "要求组卡行在滚动内容内");
-    assert.ok(scroll.contains(makingElement(fixture, "making-add-card-btn")), "要求组 ghost 在滚动内容尾部");
-    assert.ok(scroll.contains(makingElement(fixture, "making-posture-card-list")), "姿态组在滚动内容内");
-    assert.ok(scroll.contains(makingElement(fixture, "making-add-posture-btn")), "姿态组入口在滚动内容内");
+    assert.ok(scroll.contains(makingElement(fixture, "making-card-list")), "做法卡组卡行在滚动内容内");
+    assert.ok(scroll.contains(makingElement(fixture, "making-add-card-btn")), "做法卡组 ghost 在滚动内容尾部");
+    assert.ok(scroll.contains(makingElement(fixture, "making-posture-card-list")), "说法卡组在滚动内容内");
+    assert.ok(scroll.contains(makingElement(fixture, "making-add-posture-btn")), "说法卡组入口在滚动内容内");
     assert.equal(scroll.querySelectorAll(".making-zone-scroll").length, 0, "组内无嵌套独立滚动区");
-    // 无姿态卡：姿态组呈现同式 ghost 入口，不显示灰色占位假卡或「解锁」入口。
+    // 无说法卡：说法卡组呈现同式 ghost 入口，不显示灰色占位假卡或「解锁」入口。
     const postureGhost = makingElement(fixture, "making-add-posture-btn") as HTMLButtonElement;
     assert.equal(postureGhost.hidden, false);
-    assert.equal(postureGhost.textContent, "＋ 添加回应风格");
+    assert.equal(postureGhost.textContent, "＋ 添加说法卡");
     assert.equal(postureGhost.className, makingElement(fixture, "making-add-card-btn").className, "两组入口同式 ghost 样式");
     assert.equal(makingElement(fixture, "making-posture-card-list").children.length, 0, "无占位假卡");
     assert.match(makingElement(fixture, "making-posture-card-count").textContent ?? "", /· 0 张卡/);
@@ -1245,40 +1228,40 @@ test("the posture group lists multiple card rows and keeps the add entry always 
   ]);
   const fixture = await makingFixture(library([chainA]));
   try {
-    // 浏览默认落在最新版（第2版，两类并存且姿态卡两张）：要求组一张、姿态组两张并列，互不混组。
+    // 浏览默认落在最新版（第2版，两类并存且说法卡两张）：做法卡组一张、说法卡组两张并列，互不混组。
     await browseChain(fixture, chainA.id);
     assert.equal(fixture.document.querySelectorAll("#making-card-list .making-card-row").length, 1);
     const postureRows = [...fixture.document.querySelectorAll<HTMLButtonElement>("#making-posture-card-list .making-card-row")];
-    assert.equal(postureRows.length, 2, "多张姿态卡卡行并列呈现");
+    assert.equal(postureRows.length, 2, "多张说法卡卡行并列呈现");
     assert.deepEqual(
       postureRows.map((row) => row.dataset.cardId),
       [chainA.versions[1]!.cards[1]!.id, chainA.versions[1]!.cards[2]!.id],
     );
     assert.match(postureRows[0]!.textContent ?? "", /傲娇搭档/);
     assert.match(postureRows[1]!.textContent ?? "", /冷面旁观/);
-    // 入口常驻（2026-10-07 修订）：有姿态卡时仍可继续追加，与要求类入口同式。
+    // 入口常驻（2026-10-07 修订）：有说法卡时仍可继续追加，与做法卡类入口同式。
     const addBtn = makingElement(fixture, "making-add-posture-btn") as HTMLButtonElement;
-    assert.equal(addBtn.hidden, false, "有姿态卡时追加入口常驻");
+    assert.equal(addBtn.hidden, false, "有说法卡时追加入口常驻");
     assert.match(makingElement(fixture, "making-posture-card-count").textContent ?? "", /· 2 张卡/);
 
-    // 切回第1版（纯姿态版本）：要求组空态说明限定要求类；姿态组照常呈现卡行、入口仍常驻。
+    // 切回第1版（纯姿态版本）：做法卡组空态说明限定做法卡类；说法卡组照常呈现卡行、入口仍常驻。
     const select = makingElement(fixture, "making-version-select") as HTMLSelectElement;
     select.value = chainA.versions[0]!.id;
     dispatchEvent(fixture.page, select, "change");
     await flushPromises();
     assert.equal(makingElement(fixture, "making-card-list").children.length, 0);
-    assert.match(makingElement(fixture, "making-no-cards").textContent ?? "", /还没有回应要求/, "要求组空态不误称「还没有卡片」");
+    assert.match(makingElement(fixture, "making-no-cards").textContent ?? "", /还没有做法卡/, "做法卡组空态不误称「还没有卡片」");
     assert.equal(fixture.document.querySelectorAll("#making-posture-card-list .making-card-row").length, 1);
     assert.equal((makingElement(fixture, "making-add-posture-btn") as HTMLButtonElement).hidden, false, "纯姿态版本入口同样常驻");
 
-    // 姿态卡行点开统一详情：身份插槽＝姿态类（快捷 meta）＋固定说明。
+    // 说法卡行点开统一详情：身份插槽＝说法卡类（快捷 meta）＋固定说明。
     const purePostureRow = fixture.document.querySelector<HTMLButtonElement>("#making-posture-card-list .making-card-row");
     assert.ok(purePostureRow);
     purePostureRow.click();
     await flushPromises();
     const host = makingElement(fixture, "making-quick-panel");
     assert.equal(host.dataset.source, "card");
-    assert.match(host.textContent ?? "", /回应风格 · 情节探索·第1版/);
+    assert.match(host.textContent ?? "", /说法卡 · 情节探索·第1版/);
     assert.match(host.textContent ?? "", /供你判断何时选择此姿态，不会据此自动切换/);
   } finally {
     fixture.restore();
@@ -1290,23 +1273,23 @@ test("the posture add entry transfers to the making conversation with an explici
   const fixture = await makingFixture(library([chainA]));
   try {
     await browseChain(fixture, chainA.id);
-    // 姿态组 ghost：沿用现行「＋添加要求卡」机制——点开统一快捷小窗。
+    // 说法卡组 ghost：沿用现行「＋添加做法卡」机制——点开统一快捷小窗。
     click(fixture, "making-add-posture-btn");
     const host = makingElement(fixture, "making-quick-panel");
     assert.equal(host.dataset.source, "add-posture-card");
-    assert.match(host.textContent ?? "", /回应风格 · 添加回应风格/);
+    assert.match(host.textContent ?? "", /说法卡 · 添加说法卡/);
     assert.match(host.textContent ?? "", /导图不直接编辑/);
     assert.equal(makingElement(fixture, "making-add-posture-btn").getAttribute("aria-expanded"), "true");
     // 「添加」明确目标类型：转入制作对话（不改全局启用指针），焦点落输入区。
     const add = [...fixture.document.querySelectorAll<HTMLButtonElement>("#making-quick-panel button")]
-      .find((button) => button.textContent === "请提示词助手添加回应风格");
+      .find((button) => button.textContent === "请提示词助手添加说法卡");
     assert.ok(add);
     add.click();
     await flushPromises();
     assert.equal(makingElement(fixture, "module-making").dataset.makingView, "chat", "切到「制作对话」标签");
     assert.equal(fixture.controller.makingChainId, chainA.id, "转接是显式的制作对象切换");
     const input = makingElement(fixture, "making-conversation-input") as HTMLTextAreaElement;
-    assert.match(input.value, /^请提示词助手添加回应风格：$/);
+    assert.match(input.value, /^请提示词助手添加说法卡：$/);
     assert.equal(makingElement(fixture, "making-quick-panel").classList.contains("hidden"), true, "小窗已收起");
     // 不改全局启用指针：浏览未启用链路发起转接后，状态条仍是未启用。
     assert.equal(makingElement(fixture, "making-status-idle").classList.contains("hidden"), false);
@@ -1438,12 +1421,12 @@ test("full detail occupies the map view and returns to the quick window", async 
     assert.equal(makingElement(fixture, "making-graph").classList.contains("hidden"), true, "图区整体隐藏");
     const panel = makingElement(fixture, "making-card-panel");
     const headings = [...panel.querySelectorAll(".making-card-panel-heading")].map((node) => node.textContent);
-    assert.deepEqual(headings, ["身份", "何时用", "怎么做", "本版变化", "试问记录"]);
+    assert.deepEqual(headings, ["身份", "什么情况下用／什么情况下不用", "怎么做", "本版变化", "试问记录"]);
     const bodies = [...panel.querySelectorAll(".making-card-panel-body")].map((node) => node.textContent);
     assert.match(bodies[0]!, /卡名「反差与反转」/);
     assert.equal(bodies[2], body, "完整正文");
     assert.match(bodies[4]!, /1 次试问记录/);
-    assert.match(makingElement(fixture, "making-full-eyebrow").textContent ?? "", /回应要求 \/ 反差与反转/);
+    assert.match(makingElement(fixture, "making-full-eyebrow").textContent ?? "", /做法卡 \/ 反差与反转/);
 
     // 返回导图：恢复图区与原来源（卡片）的快捷小窗，不跳回别的来源。
     // 返回会重渲染卡片五项并再排一轮试问记录的异步读取（trial_list_for_version
@@ -1522,14 +1505,14 @@ test("card detail actions transfer to the making conversation", async () => {
     click(fixture, "making-add-card-btn");
     assert.match(makingElement(fixture, "making-quick-panel").textContent ?? "", /导图不直接编辑/);
     const add = [...fixture.document.querySelectorAll<HTMLButtonElement>("#making-quick-panel button")]
-      .find((button) => button.textContent === "请提示词助手添加回应要求");
+      .find((button) => button.textContent === "请提示词助手添加做法卡");
     assert.ok(add);
     add.click();
     await flushPromises();
     assert.equal(makingElement(fixture, "module-making").dataset.makingView, "chat");
     assert.match(
       (makingElement(fixture, "making-conversation-input") as HTMLTextAreaElement).value,
-      /^请提示词助手添加回应要求：$/,
+      /^请提示词助手添加做法卡：$/,
     );
   } finally {
     fixture.restore();
@@ -1817,6 +1800,184 @@ test("command failures surface as honest errors without success states", async (
   }
 });
 
+// ========== 预设改名（rework-prompt-engine-cards 任务 1.3 接线的行为回归） ==========
+
+/** 打开预设改名对话框（入口挂在当前浏览的预设上，须先浏览一条链路）。 */
+function openRenameDialog(fixture: MakingFixture): HTMLDialogElement {
+  click(fixture, "making-rename-chain-btn");
+  const dialog = fixture.document.querySelector<HTMLDialogElement>(".making-rename-dialog");
+  assert.ok(dialog, "改名对话框已打开");
+  return dialog;
+}
+
+function renameFieldOf(dialog: HTMLDialogElement): HTMLInputElement {
+  const input = dialog.querySelector<HTMLInputElement>("input[type=text]");
+  assert.ok(input, "改名对话框含名称输入框");
+  return input;
+}
+
+async function submitRename(fixture: MakingFixture, dialog: HTMLDialogElement): Promise<void> {
+  const form = dialog.querySelector("form");
+  assert.ok(form, "改名对话框含表单");
+  dispatchEvent(fixture.page, form, "submit");
+  await flushPromises(30);
+}
+
+test("预设改名：确认保存以正确目标与新名调用 chain_rename 并如实刷新", async () => {
+  const chainA = chain("情节探索", [version(1, [{ title: "反差与反转", trigger: "适用：x" }])]);
+  const fixture = await makingFixture(library([chainA]));
+  try {
+    await browseChain(fixture, chainA.id);
+    const dialog = openRenameDialog(fixture);
+    assert.match(dialog.querySelector("h3")!.textContent ?? "", /给预设「情节探索」改名/);
+    assert.equal(renameFieldOf(dialog).value, "情节探索", "输入框预填当前名称");
+
+    renameFieldOf(dialog).value = "对话打磨";
+    await submitRename(fixture, dialog);
+
+    assert.ok(
+      fixture.store.calls.some(
+        (call) => call.cmd === "chain_rename" && call.args?.chainId === chainA.id && call.args?.name === "对话打磨",
+      ),
+      "确认保存后以正确的目标与新名调用 chain_rename",
+    );
+    assert.equal(fixture.store.data.chains[0]!.name, "对话打磨", "内存库已改名");
+    assert.match(
+      fixture.document.querySelector(`[data-chain-id="${chainA.id}"]`)?.textContent ?? "",
+      /对话打磨/,
+      "列表行如实显示新名",
+    );
+    assert.equal(fixture.document.querySelector(".making-rename-dialog"), null, "保存成功后对话框关闭");
+  } finally {
+    fixture.restore();
+  }
+});
+
+test("预设改名：取消按钮与 Esc 关闭都不写库", async () => {
+  const chainA = chain("情节探索", [version(1, [{ title: "反差与反转", trigger: "适用：x" }])]);
+  const fixture = await makingFixture(library([chainA]));
+  try {
+    await browseChain(fixture, chainA.id);
+    // 取消按钮：改了输入再取消，也绝不写库。
+    let dialog = openRenameDialog(fixture);
+    renameFieldOf(dialog).value = "对话打磨";
+    [...dialog.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent === "取消")!
+      .click();
+    await flushPromises();
+    assert.equal(fixture.document.querySelector(".making-rename-dialog"), null, "取消后对话框关闭");
+    assert.equal(fixture.store.calls.some((call) => call.cmd === "chain_rename"), false, "取消不产生任何改名写入");
+    assert.equal(fixture.store.data.chains[0]!.name, "情节探索");
+
+    // Esc（cancel 事件）：同样关闭且不写库。
+    dialog = openRenameDialog(fixture);
+    renameFieldOf(dialog).value = "对话打磨";
+    dispatchEvent(fixture.page, dialog, "cancel");
+    await flushPromises();
+    assert.equal(fixture.document.querySelector(".making-rename-dialog"), null, "Esc 后对话框关闭");
+    assert.equal(fixture.store.calls.some((call) => call.cmd === "chain_rename"), false, "Esc 不产生任何改名写入");
+    assert.equal(fixture.store.data.chains[0]!.name, "情节探索", "名称保持原样");
+  } finally {
+    fixture.restore();
+  }
+});
+
+test("预设改名：空名就地报错不调用；同名提交不产生写", async () => {
+  const chainA = chain("情节探索", [version(1, [{ title: "反差与反转", trigger: "适用：x" }])]);
+  const fixture = await makingFixture(library([chainA]));
+  try {
+    await browseChain(fixture, chainA.id);
+    const dialog = openRenameDialog(fixture);
+    renameFieldOf(dialog).value = "   ";
+    await submitRename(fixture, dialog);
+    assert.equal(fixture.store.calls.some((call) => call.cmd === "chain_rename"), false, "空名不调用后端");
+    assert.match(dialog.querySelector(".making-rename-error")!.textContent ?? "", /预设名称不能为空/);
+    assert.ok(fixture.document.querySelector(".making-rename-dialog"), "空名报错后对话框保留");
+
+    // 同名提交：与原名一致时跳过 chain_rename（无内容可写），照常成功关闭。
+    renameFieldOf(dialog).value = "情节探索";
+    await submitRename(fixture, dialog);
+    assert.equal(fixture.store.calls.some((call) => call.cmd === "chain_rename"), false, "同名提交不产生改名写入");
+    assert.equal(fixture.document.querySelector(".making-rename-dialog"), null, "同名提交照常成功关闭");
+    assert.equal(fixture.store.data.chains[0]!.name, "情节探索");
+  } finally {
+    fixture.restore();
+  }
+});
+
+test("预设改名：对话框打开期间预设被外部改名（基线失效）不写错对象", async () => {
+  const chainA = chain("情节探索", [version(1, [{ title: "反差与反转", trigger: "适用：x" }])]);
+  const fixture = await makingFixture(library([chainA]));
+  try {
+    await browseChain(fixture, chainA.id);
+    const dialog = openRenameDialog(fixture);
+    renameFieldOf(dialog).value = "新名字";
+    // 打开期间预设被外部改名：提交时基线校验发现名称已变——不写、如实报错、输入保留。
+    fixture.store.data.chains[0]!.name = "外部已改名";
+    await submitRename(fixture, dialog);
+    assert.equal(fixture.store.calls.some((call) => call.cmd === "chain_rename"), false, "基线失效时不执行改名");
+    assert.match(dialog.querySelector(".making-rename-error")!.textContent ?? "", /已被删除或改名/);
+    assert.ok(fixture.document.querySelector(".making-rename-dialog"), "报错后对话框保留、输入不丢");
+    assert.equal(fixture.store.data.chains[0]!.name, "外部已改名", "外部改动不被覆盖");
+  } finally {
+    fixture.restore();
+  }
+});
+
+test("预设改名：后端失败如实报错不伪装成功，输入保留可重试", async () => {
+  const chainA = chain("情节探索", [version(1, [{ title: "反差与反转", trigger: "适用：x" }])]);
+  const fixture = await makingFixture(library([chainA]));
+  try {
+    await browseChain(fixture, chainA.id);
+    const dialog = openRenameDialog(fixture);
+    fixture.store.failures.set("chain_rename", "预设库写入失败: 磁盘满");
+    renameFieldOf(dialog).value = "对话打磨";
+    await submitRename(fixture, dialog);
+    assert.match(dialog.querySelector(".making-rename-error")!.textContent ?? "", /预设改名未确认成功/);
+    assert.ok(fixture.document.querySelector(".making-rename-dialog"), "失败后对话框保留");
+    assert.equal(fixture.store.data.chains[0]!.name, "情节探索", "失败不改名（未谎报成功）");
+
+    // 故障清除后原输入重试成功。
+    fixture.store.failures.clear();
+    await submitRename(fixture, dialog);
+    assert.ok(
+      fixture.store.calls.some((call) => call.cmd === "chain_rename" && call.args?.name === "对话打磨"),
+      "重试以保留的输入成功改名",
+    );
+    assert.equal(fixture.document.querySelector(".making-rename-dialog"), null, "重试成功后关闭");
+  } finally {
+    fixture.restore();
+  }
+});
+
+// ========== 显示层新名断言（rework-prompt-engine-cards 任务 1.5） ==========
+
+test("display layer uses 说法卡／做法卡 only, with no legacy category names", () => {
+  // 用户可见字符串不再出现四类旧名；覆盖导图视图、统一详情（区级＋两类卡片级）、
+  // 卡片检视面板与状态条；两类新名必须真实在场（不是碰巧没有旧名）。
+  const v = version(2, [
+    { title: "反差与反转", trigger: "适用：x" },
+    { title: "傲娇搭档", trigger: "适用：日常陪想全程", body: "正文", slotType: "posture" },
+  ]);
+  const chainA = chain("情节探索", [version(1, [{ title: "旧卡", trigger: "适用：x" }]), v]);
+  const data = library([chainA], { chainId: chainA.id, versionId: v.id });
+  const views = [
+    buildMakingMapView(data, chainA.id, v.id),
+    buildMakingDetail(data, chainA.id, v.id, { kind: "custom-zone" }),
+    buildMakingDetail(data, chainA.id, v.id, { kind: "card", cardId: v.cards[0]!.id }),
+    buildMakingDetail(data, chainA.id, v.id, { kind: "card", cardId: v.cards[1]!.id }),
+    buildCardPanelView(data, chainA.id, v.id, v.cards[0]!),
+    buildCardPanelView(data, chainA.id, v.id, v.cards[1]!),
+    buildMakingStatusView(data, null),
+  ];
+  const serialized = JSON.stringify(views);
+  for (const legacy of ["回应要求", "回应风格", "要求卡", "姿态卡"]) {
+    assert.ok(!serialized.includes(legacy), `用户可见字符串不得再出现旧名「${legacy}」`);
+  }
+  assert.ok(serialized.includes("做法卡"), "做法卡新名在场");
+  assert.ok(serialized.includes("说法卡"), "说法卡新名在场");
+});
+
 // ========== 7.7 链路行携带：类型携带、映射、降级与保存不携带 ==========
 
 function chainRoundOf(turn: number, version: number): ChainRoundRef {
@@ -1864,99 +2025,6 @@ test("readonlyConversationView freezes carried chain rounds", () => {
   assert.ok(Object.isFrozen(view.chain_rounds![0]));
 });
 
-test("record_round_chain merges by turn, replaces same turn, and dedupes identical entries", () => {
-  const base = initialAiPanelCoreState();
-  const withDiscussion = reduceAiPanelState(base, {
-    type: "begin_direct_question",
-    question: "问",
-    selection: null,
-    conversationId: "c-1",
-    createdAt: "t0",
-    focusDocumentId: null,
-    focusDocumentTitle: null,
-  });
-  const loading = reduceAiPanelState(withDiscussion, {
-    type: "succeed_direct_question",
-    response: "答",
-    conversationId: "c-1",
-  });
-  const discussionBefore = loading.discussions.get("c-1")!;
-  assert.ok(discussionBefore.conversation, "前置：直接提问成功后已建立对话");
-
-  const first = reduceAiPanelState(loading, {
-    type: "record_round_chain",
-    conversationId: "c-1",
-    entry: chainRoundOf(0, 3),
-  });
-  assert.deepEqual(first.discussions.get("c-1")!.conversation!.chain_rounds, [chainRoundOf(0, 3)]);
-
-  // 同轮新版本：覆盖同轮旧记录；同轮排序稳定。
-  const replaced = reduceAiPanelState(first, {
-    type: "record_round_chain",
-    conversationId: "c-1",
-    entry: chainRoundOf(0, 4),
-  });
-  assert.deepEqual(replaced.discussions.get("c-1")!.conversation!.chain_rounds, [chainRoundOf(0, 4)]);
-
-  // 完全相同的记录：不产生新状态（引用不变）。
-  const identical = reduceAiPanelState(replaced, {
-    type: "record_round_chain",
-    conversationId: "c-1",
-    entry: chainRoundOf(0, 4),
-  });
-  assert.equal(identical, replaced, "重复记录不产生新状态");
-
-  // 不同轮：按 turn_index 排序追加。
-  const secondTurn = reduceAiPanelState(replaced, {
-    type: "record_round_chain",
-    conversationId: "c-1",
-    entry: chainRoundOf(1, 5),
-  });
-  assert.deepEqual(
-    secondTurn.discussions.get("c-1")!.conversation!.chain_rounds,
-    [chainRoundOf(0, 4), chainRoundOf(1, 5)],
-  );
-
-  // 不存在的讨论：原样返回。
-  const missing = reduceAiPanelState(secondTurn, {
-    type: "record_round_chain",
-    conversationId: "c-none",
-    entry: chainRoundOf(0, 3),
-  });
-  assert.equal(missing, secondTurn);
-});
-
-test("record_round_chain carries has_cards through the live discussion without dropping it", () => {
-  // allow-empty-chain：零卡轮次引用的 has_cards 字段经活显示通道全程透传（任务 2.2）。
-  const base = initialAiPanelCoreState();
-  const withDiscussion = reduceAiPanelState(base, {
-    type: "begin_direct_question",
-    question: "问",
-    selection: null,
-    conversationId: "c-1",
-    createdAt: "t0",
-    focusDocumentId: null,
-    focusDocumentTitle: null,
-  });
-  const loading = reduceAiPanelState(withDiscussion, {
-    type: "succeed_direct_question",
-    response: "答",
-    conversationId: "c-1",
-  });
-  const recorded = reduceAiPanelState(loading, {
-    type: "record_round_chain",
-    conversationId: "c-1",
-    entry: { ...chainRoundOf(0, 3), has_cards: false },
-  });
-  const conversation = recorded.discussions.get("c-1")!.conversation!;
-  assert.deepEqual(conversation.chain_rounds, [{ ...chainRoundOf(0, 3), has_cards: false }]);
-
-  // 冻结只读视图同样携带（显示层据此判定零卡轮次不显示链路行——显示行为由
-  // 上面的 material view 用例单独覆盖）。
-  const view = readonlyConversationView(conversation)!;
-  assert.equal(view.chain_rounds![0]!.has_cards, false);
-});
-
 /** 网关测试用的最小上下文桩：只实现直接提问路径实际触及的访问器。 */
 function stubGatewayContext(state: AiPanelState, result: GenerateAiResult): AiFeatureContext {
   const transport = {
@@ -1984,7 +2052,10 @@ function stubGatewayContext(state: AiPanelState, result: GenerateAiResult): AiFe
   } as unknown as AiFeatureContext;
 }
 
-test("gateway merges result chain_round into the live discussion and the material view shows it", async () => {
+test("gateway no longer merges a round chain into the live discussion", async () => {
+  // 阶段 2.9（rework-prompt-engine-cards design D13）：结果载荷不再携带
+  // chain_round，网关不再并入链路轮次引用；成功路径的讨论建立、出处记录与
+  // 档案保存编排照常。
   const state = new AiPanelState();
   state.beginDirectQuestion("问", null, null, null);
   const conversationId = state.activeConversationId;
@@ -1995,7 +2066,6 @@ test("gateway merges result chain_round into the live discussion and the materia
     content: "答",
     provenance: [{ document_id: "doc-1", material_type: "focus_document", version: "v1" }],
     sent_confirmed: true,
-    chain_round: chainRoundOf(0, 3),
   };
   const persisted: string[] = [];
   const gateway = setupAiRequestGateway({
@@ -2010,11 +2080,11 @@ test("gateway merges result chain_round into the live discussion and the materia
 
   const conversation = state.getDiscussion(conversationId!)?.conversation;
   assert.ok(conversation, "成功后已建立对话");
-  assert.deepEqual(conversation!.chain_rounds, [chainRoundOf(0, 3)], "结果携带的链路引用并入讨论对象");
+  assert.deepEqual(conversation!.chain_rounds ?? [], [], "成功结果不再并入链路轮次引用");
   assert.deepEqual(persisted, [conversationId!], "终态编排照常触发档案保存");
 
-  // 显示层（fix-4 已接好）经并入的记录自动出「本轮预设」行。
+  // 显示层不渲染预设行。
   const view = buildMaterialView(readonlyConversationView(conversation!) as ReadonlyTemporaryConversation);
   assert.equal(view!.rounds.length, 1);
-  assert.equal(view!.rounds[0].chainLabel, "本轮预设：情节探索·第3版");
+  assert.ok(!("chainLabel" in view!.rounds[0]), "本轮预设行已下线");
 });

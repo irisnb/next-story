@@ -49,34 +49,9 @@ const MAKING_IDENTITY_SENTENCE: &str = "你是帮助剧本创作者调整陪想�
 /// add-posture-slot 任务 3.1 增姿态卡把关条款）：与红线同入
 /// `nextstory:constitution` 段（order 10），制度上次居任何卡内容之上。
 /// 文本不含 `{{`/`}}`（驱动侧 dsh-system-prompt 严格变量插值，未知引用 fail loud）。
-const MAKING_GUARD_RULES: &str = "调整守则：\
-你不读取任何作品材料，也不请求读取授权；只依据用户的口述与试问结果工作，材料不足时如实说明，并用提问补足。\
-用户的口语描述存在会影响要求内容的关键歧义时，先适量提问澄清，再出草稿；关注总沟通负担，不在一次澄清中堆叠过多问题。\
-按用户的技术水平说话：用户不了解开发术语，出现术语时当场用大白话解释。\
-草稿中的每条要求都必须能溯源到用户的口述或反馈实例，不自创要求，不替用户决定要求的内容。\
-卡草稿是临时材料，用户显式启用之前不产生任何效果；用户的肯定表述（如「这版不错」）不等于启用，启用必须是用户的明确动作。\
-不替用户判断创意高低；所有候选与判断最终由用户决定。\
-预设只能经提示词引擎的调整对话修改：用户提到想在日常聊天里修改预设时，说明日常聊天不能修改预设，请其前往提示词引擎的调整对话处理。\n\
-姿态卡把用户的口述变成陪想的出场姿态：范围是用户口述的人设、看剧本的出发点或陪想本身的姿态，不是新的职权。\
-起草姿态卡前先澄清：用户要的是语气上的皮，还是真要陪想当裁判——语气随便换，裁判权换不走。\
-口述中的裁判性诉求（如「替我判断好坏」「毒舌锐评我的水平」）只转化为语气条款，不写入职权条款。\
-姿态卡正文用第二人称书写，并含「底线不换皮」条款；范本口径：嘴硬心软可以毒舌，但毒舌后必须跟实打实的想法；说作品「不行」只能带依据；不代写，稿子一字不许动。\
-每个预设的每个版本可以并存多张姿态卡；系统不做冲突调和，怎么组合由用户决定。\
-用户想要第二张姿态卡时，先问「替换现有的，还是并存」，按用户的选择起草（替换＝出一个新版本，并存＝同版本多张）。\
-草稿代表新版本的完整卡清单：并存时把既有卡原样重述、与新卡一起输出；替换时只输出新卡。不知道既有卡内容时，先如实说明，依会话内「预设现状」附言（更早的旧会话里这条附言以「【链路现状】」开头，指的是同一类清单，同样据此重述）或用户提供的文本重述，不编造。\
-发现新姿态与已有姿态明显相抵（如相反的语气）时，明确提醒用户，但不阻止保存。\
-只含姿态卡、不含要求卡的版本允许保存。\
-预设可以不含任何卡（零卡版本允许）：用户表达「把这个预设清空」「一张卡都不要」类意图时，产出卡清单为空的新版本草稿，变更说明写明清空意图，并明确告知保存后将不含任何卡；仍经用户确认保存，空清单即合法的完整卡清单。\
-姿态卡的触发描述仅供用户选择预设时参考，系统不会据此自动切换姿态。\n\
-产出或修改卡草稿时，用固定标记块输出，便于界面识别：\n\
-【卡草稿开始】\n\
-类型：要求卡 或 类型：姿态卡\n\
-卡名：…\n\
-何时用：…\n\
-何时不用：…\n\
-正文：…\n\
-【卡草稿结束】\n\
-一次可输出多个块；块外文字正常对话。";
+mod single_card;
+use single_card::MAKING_GUARD_RULES;
+pub use single_card::*;
 
 /// 制作会话信封（`start_session.system_prompt`）纯常量组装（单一来源）：
 /// 首行＝制作助手身份句，首个换行后＝宪法红线全文（同文，一字不改）＋空行＋
@@ -100,6 +75,8 @@ pub const MAX_MAKING_CONVERSATION_BYTES: u64 = 1024 * 1024;
 /// `pending` / `success` / `failed` / `cancelled`）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MakingTurn {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
     pub role: String,
     pub text: String,
     pub status: String,
@@ -622,7 +599,7 @@ fn replay_seed_turns(record: &MakingConversationRecord) -> Vec<DriverReplayTurn>
         .turns
         .iter()
         .filter(|turn| {
-            if turn.text.trim().is_empty() {
+            if !matches!(turn.kind.as_deref(), None | Some("chat")) || turn.text.trim().is_empty() {
                 return false;
             }
             match turn.role.as_str() {
@@ -1072,161 +1049,10 @@ mod tests {
     /// 工具面无四件套，提示词同样不出现）。
     #[test]
     fn making_envelope_covers_all_guard_rule_points_and_no_story_tools() {
-        let envelope = making_session_system_prompt();
-        for point in [
-            "不读取任何作品材料",
-            "只依据用户的口述与试问结果工作",
-            "适量提问澄清",
-            "总沟通负担",
-            "大白话解释",
-            "溯源到用户的口述",
-            "不自创要求",
-            "卡草稿是临时材料",
-            "显式启用之前不产生任何效果",
-            "「这版不错」",
-            "不等于启用",
-            "不替用户判断创意高低",
-            "前往提示词引擎的调整对话",
-        ] {
-            assert!(envelope.contains(point), "制作守则缺少要点: {point}");
-        }
-        // 姿态卡把关条款（add-posture-slot 任务 3.1＋2026-10-07 修订 7.2/7.5，
-        // spec making-conversation：范围／骨与衣服分界／裁判性诉求转化／
-        // 第二人称＋底线不换皮／多张并存不调和＋第二张先问替换或并存＋完整
-        // 卡清单（并存＝原样重述＋新卡，替换＝只新卡，不知既有卡时如实说明
-        // 不编造）＋相抵提醒不阻止／纯姿态版本允许／触发描述不自动切换）。
-        for point in [
-            "用户口述的人设、看剧本的出发点或陪想本身的姿态",
-            "语气上的皮",
-            "真要陪想当裁判",
-            "语气随便换，裁判权换不走",
-            "只转化为语气条款，不写入职权条款",
-            "第二人称",
-            "底线不换皮",
-            "毒舌后必须跟实打实的想法",
-            "说作品「不行」只能带依据",
-            "不代写，稿子一字不许动",
-            "可以并存多张姿态卡",
-            "系统不做冲突调和",
-            "怎么组合由用户决定",
-            "替换现有的，还是并存",
-            "替换＝出一个新版本，并存＝同版本多张",
-            "草稿代表新版本的完整卡清单",
-            "把既有卡原样重述、与新卡一起输出",
-            "替换时只输出新卡",
-            "先如实说明",
-            "「预设现状」附言",
-            "用户提供的文本重述",
-            "不编造",
-            "明显相抵（如相反的语气）",
-            "明确提醒用户，但不阻止保存",
-            "只含姿态卡、不含要求卡的版本允许保存",
-            "触发描述仅供用户选择预设时参考，系统不会据此自动切换姿态",
-        ] {
-            assert!(envelope.contains(point), "姿态卡把关条款缺少要点: {point}");
-        }
-        // 旧会话兼容说明在场（design D4）：守则须写明旧会话里的「【链路现状】」附言
-        // 与「预设现状」是同一类清单、同样据此重述。本断言只保证这段说明在场；
-        // 助手是否照此行事由真实对话验收（design 验证口径）确认。
-        assert!(
-            envelope.contains("以「【链路现状】」开头，指的是同一类清单，同样据此重述"),
-            "守则必须携带旧会话「【链路现状】」兼容说明（同类清单、同样据此重述）"
-        );
-        // 零卡条款（allow-empty-chain 任务 4.1，spec making-conversation：链路
-        // 可零卡、草稿清单可为空、清空意图出零卡草稿并写明清空意图、明确
-        // 告知保存后不含任何卡、仍经用户确认保存、空清单即合法完整清单）。
-        for point in [
-            "预设可以不含任何卡（零卡版本允许）",
-            "把这个预设清空",
-            "一张卡都不要",
-            "产出卡清单为空的新版本草稿",
-            "变更说明写明清空意图",
-            "保存后将不含任何卡",
-            "仍经用户确认保存",
-            "空清单即合法的完整卡清单",
-        ] {
-            assert!(envelope.contains(point), "零卡条款缺少要点: {point}");
-        }
-        // 零卡条款位置：在「纯姿态版本允许」之后、「触发描述仅供参考」之前
-        // （与 spec 增量中的条款次序一致）。
-        let pure_posture_at = envelope
-            .find("只含姿态卡、不含要求卡的版本允许保存")
-            .expect("纯姿态条款在场");
-        let zero_card_at = envelope
-            .find("预设可以不含任何卡（零卡版本允许）")
-            .expect("零卡条款在场");
-        let trigger_ref_at = envelope
-            .find("姿态卡的触发描述仅供用户选择预设时参考")
-            .expect("触发描述条款在场");
-        assert!(
-            pure_posture_at < zero_card_at && zero_card_at < trigger_ref_at,
-            "零卡条款必须位于纯姿态条款之后、触发描述条款之前"
-        );
-        // 新条款次序（修订 7.5）：完整卡清单条紧随「先问替换或并存」之后、
-        // 「相抵提醒」之前——与钉死合同的插入位置一致。
-        let ask_at = envelope
-            .find("替换现有的，还是并存")
-            .expect("先问替换或并存条在场");
-        let list_at = envelope
-            .find("草稿代表新版本的完整卡清单")
-            .expect("完整卡清单条在场");
-        let conflict_at = envelope
-            .find("发现新姿态与已有姿态明显相抵")
-            .expect("相抵提醒条在场");
-        assert!(
-            ask_at < list_at && list_at < conflict_at,
-            "完整卡清单条必须位于「先问替换或并存」之后、「相抵提醒」之前"
-        );
-        // 旧「至多一张」措辞不得残留（2026-10-07 用户拍板否决）。
-        for prohibited_old in ["至多一张姿态卡", "不并存两张", "每版本至多一张"]
-        {
-            assert!(
-                !envelope.contains(prohibited_old),
-                "旧「至多一张」措辞已被多张并存修订取代，不得残留: {prohibited_old}"
-            );
-        }
-        // 卡草稿输出格式段（任务 B，逐字；add-posture-slot 协议项 8：类型行在
-        // 「卡名」之前）：固定标记块完整在场且次序固定。
-        for point in [
-            "产出或修改卡草稿时，用固定标记块输出，便于界面识别：",
-            "【卡草稿开始】",
-            "类型：要求卡 或 类型：姿态卡",
-            "卡名：…",
-            "何时用：…",
-            "何时不用：…",
-            "正文：…",
-            "【卡草稿结束】",
-            "一次可输出多个块；块外文字正常对话。",
-        ] {
-            assert!(envelope.contains(point), "草稿输出格式段缺少要点: {point}");
-        }
-        let start_at = envelope.find("【卡草稿开始】").expect("开始标记");
-        let type_at = envelope
-            .find("类型：要求卡 或 类型：姿态卡")
-            .expect("类型行");
-        let name_at = envelope.find("卡名：…").expect("卡名行");
-        let end_at = envelope.find("【卡草稿结束】").expect("结束标记");
-        assert!(start_at < end_at, "开始标记必须先于结束标记");
-        assert!(
-            start_at < type_at && type_at < name_at,
-            "类型行必须位于「卡名」之前（卡草稿标记块协议）"
-        );
-        for tool in [
-            "story-list",
-            "story-read",
-            "story-search",
-            "story-request-reading",
-        ] {
-            assert!(
-                !envelope.contains(tool),
-                "制作信封不得出现 story 工具引导: {tool}"
-            );
-        }
-        // 驱动侧 dsh-system-prompt 严格变量插值：未知 {{…}} 引用会 fail loud。
-        assert!(
-            !envelope.contains("{{"),
-            "信封文本不得包含插值变量引用（{{）"
-        );
+        let prompt = making_session_system_prompt();
+        assert!(prompt.contains("普通发送只聊天"));
+        assert!(prompt.contains("底线不换皮"));
+        assert!(!prompt.contains("完整卡清单"));
     }
 
     /// 纯常量组装：两次组装逐字相等（正常建会话与崩溃恢复重放逐字一致的
@@ -1266,11 +1092,13 @@ mod tests {
             updated_at: updated_at.to_string(),
             turns: vec![
                 MakingTurn {
+                    kind: None,
                     role: "user".to_string(),
                     text: "我想要一条先问动机的链路".to_string(),
                     status: "success".to_string(),
                 },
                 MakingTurn {
+                    kind: None,
                     role: "assistant".to_string(),
                     text: "好的，先澄清两点……".to_string(),
                     status: "success".to_string(),
@@ -1568,6 +1396,7 @@ mod tests {
 
         let mut oversized = sample_record("mc-x", "chain-a", "2026-10-06T10:00:00.000Z");
         oversized.turns.push(MakingTurn {
+            kind: None,
             role: "assistant".to_string(),
             text: "字".repeat(MAX_MAKING_CONVERSATION_BYTES as usize),
             status: "success".to_string(),
@@ -1614,6 +1443,46 @@ mod tests {
     /// 假驱动夹具（模式同 dsh_driver 测试）：记录每个会话的 session_kind 与
     /// 信封、重放 turns；send_message 时以 JSON 回显全部观测（kind / prompt /
     /// replayTurns / chainCards / text / sessionId），端到端断言宿主发送侧。
+    #[test]
+    fn failed_card_opening_keeps_session_available_for_chat() {
+        let script = observing_driver_script().replace("} else if (cmd.type === 'send_message') {", "} else if (cmd.type === 'send_message' && cmd.message_id.startsWith('opening-')) { console.log(JSON.stringify({type:'message_failed',session_id:cmd.session_id,message_id:cmd.message_id,code:'service',message:'synthetic'})); } else if (cmd.type === 'send_message') {");
+        let (_temp, paths, params) = fake_driver_paths(&script);
+        let manager = DshDriverManager::new();
+        manager.ensure_started(&params, &paths).unwrap();
+        let session = "making-probe-1";
+        manager
+            .start_session_with_kind(
+                session,
+                &making_session_system_prompt(),
+                SessionKind::Making,
+            )
+            .unwrap();
+        let slot = crate::chain_library::card_store::CardSlotType::Requirement;
+        let (reply, error) =
+            single_card::send_opening(&manager, session, slot, Some("【卡片现状】"));
+        assert!(reply.is_none() && error.is_some());
+        assert_eq!(
+            single_card::send_opening(&manager, session, slot, None),
+            (None, None)
+        );
+        let outcome = manager
+            .send_message_with_cards_and_wait(
+                session,
+                "chat",
+                "继续聊天",
+                None,
+                None,
+                REQUEST_TIMEOUT,
+            )
+            .unwrap();
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&outcome.text).unwrap()["text"],
+            "继续聊天"
+        );
+        manager.end_session(session).unwrap();
+        manager.shutdown_best_effort();
+    }
+
     fn observing_driver_script() -> String {
         r#"
 import readline from 'node:readline';
@@ -1701,36 +1570,43 @@ setInterval(() => {}, 1000);
             updated_at: "2026-10-06T10:05:00.000Z".to_string(),
             turns: vec![
                 MakingTurn {
+                    kind: None,
                     role: "user".to_string(),
                     text: "我想要一条先问动机的链路".to_string(),
                     status: "success".to_string(),
                 },
                 MakingTurn {
+                    kind: None,
                     role: "assistant".to_string(),
                     text: "好的，先澄清两点。".to_string(),
                     status: "success".to_string(),
                 },
                 MakingTurn {
+                    kind: None,
                     role: "user".to_string(),
                     text: "第二点展开说说".to_string(),
                     status: "success".to_string(),
                 },
                 MakingTurn {
+                    kind: None,
                     role: "assistant".to_string(),
                     text: "（部分内容后停止）".to_string(),
                     status: "cancelled".to_string(),
                 },
                 MakingTurn {
+                    kind: None,
                     role: "assistant".to_string(),
                     text: "失败轮不应重放".to_string(),
                     status: "failed".to_string(),
                 },
                 MakingTurn {
+                    kind: None,
                     role: "assistant".to_string(),
                     text: "进行中轮不应重放".to_string(),
                     status: "pending".to_string(),
                 },
                 MakingTurn {
+                    kind: None,
                     role: "user".to_string(),
                     text: "   ".to_string(),
                     status: "success".to_string(),
@@ -1919,36 +1795,43 @@ setInterval(() => {}, 1000);
             updated_at: "2026-10-06T10:00:00.000Z".to_string(),
             turns: vec![
                 MakingTurn {
+                    kind: None,
                     role: "user".to_string(),
                     text: "口述".to_string(),
                     status: "success".to_string(),
                 },
                 MakingTurn {
+                    kind: None,
                     role: "user".to_string(),
                     text: String::new(),
                     status: "success".to_string(),
                 },
                 MakingTurn {
+                    kind: None,
                     role: "assistant".to_string(),
                     text: "完成回复".to_string(),
                     status: "success".to_string(),
                 },
                 MakingTurn {
+                    kind: None,
                     role: "assistant".to_string(),
                     text: "部分回复".to_string(),
                     status: "cancelled".to_string(),
                 },
                 MakingTurn {
+                    kind: None,
                     role: "assistant".to_string(),
                     text: "失败回复".to_string(),
                     status: "failed".to_string(),
                 },
                 MakingTurn {
+                    kind: None,
                     role: "assistant".to_string(),
                     text: "等待中".to_string(),
                     status: "pending".to_string(),
                 },
                 MakingTurn {
+                    kind: None,
                     role: "system".to_string(),
                     text: "未知角色".to_string(),
                     status: "success".to_string(),

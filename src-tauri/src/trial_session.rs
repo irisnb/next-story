@@ -45,6 +45,8 @@ use crate::llm_config::{
     GenerateAiError, GenerateAiErrorCode, GenerateAiResult, LlmConfig,
 };
 use crate::project::ProjectLocks;
+mod card_trial;
+pub(crate) use card_trial::*;
 
 // ========== 试问身份与驱动会话 id ==========
 
@@ -124,7 +126,9 @@ pub struct TrialAuthorizationEvent {
 pub(crate) fn install_trial_event_bridge(app: &tauri::AppHandle) {
     let handle = app.clone();
     crate::dsh_driver::global_driver_manager().set_sink(Arc::new(move |payload| {
-        if let Some(trial_id) = trial_id_of_driver_session(&payload.session_id) {
+        if let Some((conversation_id,request_id)) = card_trial::route(&payload.session_id) {
+            let _ = handle.emit("trial-card-message-event",serde_json::json!({"type":"delta","conversation_id":conversation_id,"request_id":request_id,"seq":payload.seq,"text":payload.text}));
+        } else if let Some(trial_id) = trial_id_of_driver_session(&payload.session_id) {
             let _ = handle.emit(
                 TRIAL_MESSAGE_EVENT,
                 &TrialMessageEvent {
@@ -578,18 +582,9 @@ pub(crate) fn run_trial_round_blocking(
             }
             let mut result = GenerateAiResult::success(outcome.text);
             result.sent_confirmed = Some(outcome.sent_confirmed);
-            // 带卡轮携带链路轮次快照（对照轮无卡，不携带）；试问单轮 turn_index=0。
-            if input.with_card {
-                result.chain_round = Some(crate::conversation_store::ChainRoundRecord {
-                    turn_index: 0,
-                    chain_id: input.chain_id.clone(),
-                    chain_name: resolved.chain_name,
-                    version_index: resolved.version_index,
-                    // 所试版本卡清单是否为空（allow-empty-chain：零卡版本试问
-                    // 天然等同裸问，但轮次快照仍如实记录链路与版本）。
-                    has_cards: !resolved.cards.is_empty(),
-                });
-            }
+            // 链路轮次快照回传已随阶段 2.9（rework-prompt-engine-cards design
+            // D13）移除：成功结果不再携带 chain_round；试问证据文件（trials/）
+            // 照旧由 save_trial_record 落盘，不受本字段移除影响。
             result
         }
         Err(error) => {
@@ -1269,17 +1264,12 @@ setInterval(() => {}, 1000);
             assert_eq!(count, 0, "试问轮不得在作品讨论目录产生任何档案");
         }
 
-        // 成功结果携带回执与（带卡轮）链路快照。
+        // 带卡轮仍有回执，生成结果不再回传预设快照。
         assert_eq!(result.sent_confirmed, Some(true));
-        let chain_round = result.chain_round.expect("带卡轮携带链路快照");
-        assert_eq!(chain_round.chain_id, chain_id);
-        assert_eq!(chain_round.chain_name, "链路甲");
-        assert_eq!(
-            chain_round.version_index, 2,
-            "所试版本为第 2 版（新建自带 v1）"
-        );
-        assert_eq!(chain_round.turn_index, 0);
-        assert!(chain_round.has_cards, "带卡试问的所试版本含卡");
+        assert!(serde_json::to_value(&result)
+            .unwrap()
+            .get("chain_round")
+            .is_none());
 
         manager.shutdown_best_effort();
     }
@@ -1338,7 +1328,10 @@ setInterval(() => {}, 1000);
             "对照轮线缆上不得出现 posture 字段（两字段皆空）"
         );
         assert!(
-            result.chain_round.is_none(),
+            serde_json::to_value(&result)
+                .unwrap()
+                .get("chain_round")
+                .is_none(),
             "对照轮结果不携带链路快照（无卡可显示）"
         );
 

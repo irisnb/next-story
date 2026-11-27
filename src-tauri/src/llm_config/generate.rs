@@ -1282,6 +1282,9 @@ mod tests {
             trigger_desc: trigger.to_string(),
             body: body.to_string(),
             slot_type: crate::chain_library::SLOT_TYPE_REQUIREMENT.to_string(),
+            // 旧卡形态：无独立适用情形两项（快照侧字段缺省，向前兼容）。
+            use_when: None,
+            avoid_when: None,
         }
     }
 
@@ -1293,6 +1296,8 @@ mod tests {
                 .to_string(),
             body: body.to_string(),
             slot_type: crate::chain_library::SLOT_TYPE_POSTURE.to_string(),
+            use_when: None,
+            avoid_when: None,
         }
     }
 

@@ -47,7 +47,7 @@ export interface MakingCardDraft {
 
 /** 卡类型的中文标注（草稿面板徽标与确认预览共用）。 */
 export function draftSlotTypeLabel(slotType: CardSlotType): string {
-  return slotType === "posture" ? DRAFT_TYPE_POSTURE : "要求卡";
+  return slotType === "posture" ? "说法卡" : "做法卡";
 }
 
 /** 草稿面板的显示决策（一组草稿＝一次消息产出的候选版本）。 */
@@ -162,8 +162,8 @@ export function buildCardDraftPanelView(drafts: readonly MakingCardDraft[], chai
   if (drafts.length === 0) return null;
   const cardLines = drafts.map((draft) => {
     const lines = [`· 卡名「${draft.title}」（${draftSlotTypeLabel(draft.slotType)}）`];
-    if (draft.whenToUse.length > 0) lines.push(`  何时用：${draft.whenToUse}`);
-    if (draft.whenNotToUse.length > 0) lines.push(`  何时不用：${draft.whenNotToUse}`);
+    if (draft.whenToUse.length > 0) lines.push(`  什么情况下用：${draft.whenToUse}`);
+    if (draft.whenNotToUse.length > 0) lines.push(`  什么情况下不用：${draft.whenNotToUse}`);
     lines.push(`  正文${draft.body.length > BODY_PREVIEW_LIMIT ? "摘要（已截断；可展开完整原文核对）" : ""}：${bodyPreview(draft.body)}`);
     return lines.join("\n");
   });
@@ -212,7 +212,7 @@ export function buildChainStatusMessage(chain: Chain): string {
     lines.push(
       "",
       `· ${draftSlotTypeLabel(slotTypeOf(card))}「${card.title}」`,
-      `何时用：${card.trigger_desc.trim().length > 0 ? card.trigger_desc.trim() : "（未说明）"}`,
+      `什么情况下用／什么情况下不用：${card.trigger_desc.trim().length > 0 ? card.trigger_desc.trim() : "（未说明）"}`,
       `正文：${card.body.trim().length > 0 ? card.body.trim() : "（无正文）"}`,
     );
   }

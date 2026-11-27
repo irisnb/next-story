@@ -38,6 +38,20 @@ test("FAQ 数据：每条答案非空", () => {
   }
 });
 
+test("FAQ 文案不使用退役类别名（阶段一 1.4：帮助文案随说法卡／做法卡同步）", () => {
+  // rework-prompt-engine-cards 任务 1.5：用户可见字符串不再出现四类旧名
+  // （第 1、10 条整重写留给阶段四；本断言同时守护阶段四重写不再带回旧名）。
+  const legacyNames = ["回应要求", "回应风格", "要求卡", "姿态卡"] as const;
+  for (const item of HELP_FAQ_ITEMS) {
+    const visible = [item.question, item.answer, ...(item.links ?? []).map((link) => link.label)];
+    for (const text of visible) {
+      for (const legacy of legacyNames) {
+        assert.ok(!text.includes(legacy), `「${item.question}」的文案不得再出现旧名「${legacy}」`);
+      }
+    }
+  }
+});
+
 test("FAQ 链接：仅 API 条目携带链接且全部为 https 官方地址", () => {
   for (const item of HELP_FAQ_ITEMS) {
     if (!item.links) continue;

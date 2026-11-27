@@ -42,6 +42,21 @@ Next Story 是这题的一套已全部落地、有规格背书的参考答案。
 - 格式校验与版本迁移：打开项目时校验结构与格式版本，旧版本自动迁移；事务一致性与崩溃恢复由后端兜底。
 - 规格依据：`desktop-project-lifecycle`、`content-tree-commands`、`content-tree-storage`、`structured-notebook-storage`、`shared-document-models`、`project-reliability-boundaries`
 
+#### 提示词引擎的应用级存储
+
+卡片和预设供各项目共用，保存在应用本地数据目录的 `making-module/`。项目内的 `next-story-system/conversations/` 保存日常写作讨论。引擎库使用稳定编号关联下列文件。
+
+| 相对 `making-module/` 的路径 | 内容 |
+| --- | --- |
+| `cards/<卡编号及安全化卡名>/current.json` | 一张卡的当前原文，按卡编号定位。 |
+| 同一卡目录的 `history/<六位序号>.json`、`conversations/<会话编号>.json` | 历史版本按序追加。「回到这一版」也先保留被替换的原文。每场会话单独归档。 |
+| `presets/<预设编号>/preset.json`、`active.json` | 预设名称及有序 `card_ids` 名单，以及当前启用的预设编号。停用后移除 `active.json`。写作轮次开始时按名单读取当前原文并冻结本轮内容。 |
+| `pending-creation/`、`deleted-cards.json`、`deleted-presets.json` | 创建中的会话、已确认的首存意图，以及阻止迟到写入恢复已删对象的编号记录。 |
+| `chains.json`、`making-module-backup-*/` | 迁移完成后，`chains.json` 留下格式 3 标记供旧构建识别并拒读。备份目录保留旧主文件和迁移报告。 |
+| `conversations/`、`trials/` | 迁移前的预设级会话与旧试问留在原处，经预设库「旧记录」只读打开。 |
+
+单卡试问使用独立的临时驱动会话，优先取本卡草稿，只读当前获准的关注文档。成功问答写入所属卡会话，标记为 `kind="trial"`，供用户回看。构造后续 AI 历史时跳过这些轮次。取材、工具隔离和重放的验收范围见[归档记录](../openspec/changes/archive/2026-11-27-rework-prompt-engine-cards/verification/final-privacy.md)。
+
 ### 2. 受控只读接口
 
 AI 取材只有三条只读通道，全部由后端裁决：

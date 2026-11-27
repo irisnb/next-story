@@ -1,5 +1,5 @@
 // 设置页「帮助」分区 FAQ 十一条文案（纯数据，first-run-guide-and-help）。
-// 第 1、10 条对应 openspec/changes/rework-prompt-engine-cards/design.md D14／附录 A；
+// 第 1、10 条对应 openspec/changes/archive/2026-11-27-rework-prompt-engine-cards/design.md D14／附录 A；
 // 其余九条逐字对应 openspec/changes/first-run-guide-and-help/design.md 附录 B 定稿；
 // 改文案只动本文件，不动渲染与接线（src/help-section.ts）。
 // 服务商官网链接经 librarian 逐家核验（2026-10-22）；上线后建议定期复核有效性。

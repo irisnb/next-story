@@ -405,6 +405,20 @@ impl ChainLibraryStore {
         })
     }
 
+    pub fn create_card_direct(&self, draft: &CardContent) -> Result<CardCurrent> {
+        self.with_library(|dir| {
+            ensure_native(dir)?;
+            validate(draft, draft.slot_type)?;
+            let id = reserved_id(dir)?;
+            let now = Utc::now();
+            let root = dir.join(CARDS_DIR_NAME);
+            let target = root.join(card_store::card_folder_name(&root, &id, &draft.name));
+            let current = CardCurrent::from_content(&id, draft, now, now);
+            write(&target, "current.json", &current)?;
+            Ok(current)
+        })
+    }
+
     pub fn save_card_draft(
         &self,
         id: &str,
@@ -837,6 +851,17 @@ mod tests {
             .unwrap();
         assert_eq!(store.confirm_creation(&new.id, &d).unwrap().id, "card-2");
     }
+    #[test]
+    fn direct_card_create_persists_card_without_pending_session() {
+        let (_base, store, dir) = fixture();
+        let created = store.create_card_direct(&draft("手写新卡")).unwrap();
+        assert_eq!(created.name, "手写新卡");
+        assert!(pending_list(&dir).unwrap().is_empty());
+        let view = store.engine_library_read().unwrap();
+        assert_eq!(view.cards.len(), 1);
+        assert_eq!(view.cards[0].id, created.id);
+    }
+
     #[test]
     fn preset_tombstone_precedes_cleanup_and_protects_legacy_archives() {
         let (_base, store, dir) = fixture();

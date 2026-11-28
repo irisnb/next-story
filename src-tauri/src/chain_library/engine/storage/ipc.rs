@@ -638,6 +638,13 @@ pub async fn making_card_conversation_delete(
     .await
 }
 #[tauri::command]
+pub async fn card_create(
+    app: tauri::AppHandle,
+    draft: CardContent,
+) -> std::result::Result<CardCurrent, String> {
+    run(app, move |s| s.create_card_direct(&draft)).await
+}
+#[tauri::command]
 pub async fn card_confirm_creation(
     app: tauri::AppHandle,
     conversation_id: String,

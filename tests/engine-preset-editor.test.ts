@@ -15,7 +15,7 @@ test('preset selection changes only IDs, reorders within type, retains selection
     mountPresetEditor(d,library,{id:'p',name:'预设',card_ids:['a','b','c']},async(_name,ids)=>{result=ids;throw Error('名单冲突');});
     d.querySelector<HTMLButtonElement>('[aria-label="上移 c"]')!.click();
     const check=d.querySelector<HTMLInputElement>('[data-preset-check=b]')!;check.checked=false;check.dispatchEvent(new w.Event('change') as unknown as Event);
-    Array.from(d.querySelectorAll('button')).find(b=>b.textContent==='保存名单')!.click();await new Promise(r=>setTimeout(r,0));
+    Array.from(d.querySelectorAll('button')).find(b=>b.textContent==='完成')!.click();await new Promise(r=>setTimeout(r,0));
     assert.deepEqual(result,['c','a']);assert.deepEqual(library,baseline);assert.match(d.textContent!,/名单冲突/);assert.equal(d.open,true);
     assert.equal(d.querySelector<HTMLInputElement>('[data-preset-check=b]')!.checked,false);
   } finally {Object.assign(globalThis,{document:before});await w.happyDOM.close();}

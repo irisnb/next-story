@@ -72,11 +72,6 @@ impl ChainLibraryStore {
     }
 }
 
-#[derive(Serialize)]
-pub struct DeletedList {
-    records: Vec<DeletedPreset>,
-}
-
 #[tauri::command]
 pub async fn preset_create(
     app: tauri::AppHandle,
@@ -103,17 +98,4 @@ pub async fn preset_delete(
     preset_id: String,
 ) -> std::result::Result<(), String> {
     ipc::run(app, move |s| s.delete_preset_confirmed(&preset_id)).await
-}
-#[tauri::command]
-pub async fn preset_deleted_list(
-    app: tauri::AppHandle,
-) -> std::result::Result<DeletedList, String> {
-    ipc::run(app, |s| {
-        s.with_library(|dir| {
-            Ok(DeletedList {
-                records: index(dir, DELETED_PRESETS)?,
-            })
-        })
-    })
-    .await
 }

@@ -13,10 +13,6 @@ export interface CardHistoryEntry {
 }
 export interface EnginePreset { id: string; name: string; card_ids: string[] }
 export interface EngineLibrary { cards: CardCurrent[]; presets: EnginePreset[]; active_preset_id: string | null; warnings: string[] }
-export interface EngineLegacyRecord {
-  id: string; kind: "conversation" | "trial"; preset_id: string | null; title: string;
-}
-export interface EngineLegacyIndex { records: EngineLegacyRecord[]; warnings: string[] }
 export interface CardDraft {
   slot_type: CardCurrent["slot_type"]; name: string; body: string;
   use_when?: string | null; avoid_when?: string | null;
@@ -37,7 +33,6 @@ export function engineApi(call: InvokeFn = invoke) {
     createPreset: (name: string, cardIds: string[]) => call<EnginePreset>("preset_create", { name, cardIds }),
     setPresetCards: (presetId: string, baselineCardIds: string[], cardIds: string[]) => call<EnginePreset>("preset_set_cards", { presetId, baselineCardIds, cardIds }),
     deletePreset: (presetId: string) => call<void>("preset_delete", { presetId }),
-    deletedPresets: () => call<{ records: { preset_id: string; name: string; deleted_at: string }[] }>("preset_deleted_list", {}),
     trialRecords: (cardId: string) => call<{ records: { conversation_id: string; turn_index: number; question: string; answer: string }[]; warnings: string[] }>("trial_card_list", { cardId }),
     cancelTrial: (conversationId: string, requestId: string) => call<void>("trial_card_cancel", { conversationId, requestId }),
     begin: (slotType: CardCurrent["slot_type"], title: string) => call<CardSession>("making_creation_begin", { slotType, title }),
@@ -51,13 +46,14 @@ export function engineApi(call: InvokeFn = invoke) {
     cancel: (sessionId: string, requestId: string) => call<void>("making_card_message_cancel", { sessionId, requestId }),
     end: (sessionId: string) => call<void>("making_card_session_end", { sessionId }),
     read: () => call<EngineLibrary>("engine_library_read"),
-    legacyIndex: () => call<EngineLegacyIndex>("engine_legacy_index"),
     activate: (presetId: string) => call<void>("engine_preset_activate", { presetId }),
     deactivate: () => call<void>("engine_preset_deactivate"),
     rename: (presetId: string, name: string) => call<void>("engine_preset_rename", { presetId, name }),
     history: (cardId: string) => call<CardHistoryEntry[]>("engine_card_history", { cardId }),
     restore: (cardId: string, seq: number, baseline: CardCurrent, impact: CardImpact) =>
       call<CardCurrent>("engine_card_restore", { cardId, seq, baseline, impact }),
+    createCard: (draft: CardDraft) =>
+      call<CardCurrent>("card_create", { draft }),
     confirmCreation: (conversationId: string, draft: CardDraft) =>
       call<CardCurrent>("card_confirm_creation", { conversationId, draft }),
     saveCard: (cardId: string, baseline: CardCurrent, impact: CardImpact, draft: CardDraft) =>

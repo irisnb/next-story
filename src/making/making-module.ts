@@ -66,6 +66,7 @@ import { setupEnginePage } from "./engine-page.ts";
 
 export interface MakingServices {
   readonly trialFocus?: () => import('./engine-api.ts').TrialFocus | null;
+  readonly trialFocusTitle?: () => string | null;
   /** 链路库与制作对话命令的 invoke 实现（测试注入；缺省用真实 Tauri invoke）。 */
   readonly call?: InvokeFn;
   /** 事件订阅（测试注入；缺省用真实 Tauri listen）。 */

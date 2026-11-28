@@ -69,6 +69,11 @@ window.addEventListener("DOMContentLoaded", () => {
       if (!project_path || !document_id || !current) return null;
       return { project_path, document_id, document_version: currentDocumentVersion(editor), snapshot: canonicalNotebookJson(current.getDocument()) };
     },
+    trialFocusTitle: () => {
+      if (!editor.getProjectPath() || !editor.getCurrentDocumentId()) return null;
+      const title = (dom.currentDocumentName.textContent ?? "").trim();
+      return title || null;
+    },
     trialWork: {
       ...defaultTrialWork,
       async resolve() {

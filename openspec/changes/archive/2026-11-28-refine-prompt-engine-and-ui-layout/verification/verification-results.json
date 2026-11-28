@@ -1,0 +1,136 @@
+{
+  "writingToolbar": {
+    "bulletCenterX": 27.5,
+    "orderedCenterX": 27.5,
+    "deltaX": 0,
+    "orderedWidth": 36,
+    "caretVisible": true
+  },
+  "fileManagement": {
+    "barCenterX": 720,
+    "actionsCenterX": 719.99,
+    "centerDeltaX": 0.01
+  },
+  "presetPage": {
+    "hasDiagram": true,
+    "hasGuardrailDetail": true,
+    "noLegacyOrRefresh": true,
+    "colCount": 2
+  },
+  "buttonJumpCheck": {
+    "rectsView": [
+      {
+        "text": "直接编辑",
+        "left": 1159.3,
+        "top": 125.5,
+        "width": 76
+      },
+      {
+        "text": "试问",
+        "left": 1243.3,
+        "top": 125.5,
+        "width": 51
+      },
+      {
+        "text": "AI 陪改",
+        "left": 1302.3,
+        "top": 125.5,
+        "width": 67.2
+      },
+      {
+        "text": "⋯",
+        "left": 1377.5,
+        "top": 125.5,
+        "width": 34.5
+      }
+    ],
+    "rectsEdit": [
+      {
+        "text": "直接编辑",
+        "left": 1159.3,
+        "top": 125.5,
+        "width": 76
+      },
+      {
+        "text": "试问",
+        "left": 1243.3,
+        "top": 125.5,
+        "width": 51
+      },
+      {
+        "text": "AI 陪改",
+        "left": 1302.3,
+        "top": 125.5,
+        "width": 67.2
+      },
+      {
+        "text": "⋯",
+        "left": 1377.5,
+        "top": 125.5,
+        "width": 34.5
+      }
+    ],
+    "rectsTrial": [
+      {
+        "text": "直接编辑",
+        "left": 1159.3,
+        "top": 125.5,
+        "width": 76
+      },
+      {
+        "text": "试问",
+        "left": 1243.3,
+        "top": 125.5,
+        "width": 51
+      },
+      {
+        "text": "AI 陪改",
+        "left": 1302.3,
+        "top": 125.5,
+        "width": 67.2
+      },
+      {
+        "text": "⋯",
+        "left": 1377.5,
+        "top": 125.5,
+        "width": 34.5
+      }
+    ],
+    "rectsAssist": [
+      {
+        "text": "直接编辑",
+        "left": 1159.3,
+        "top": 125.5,
+        "width": 76
+      },
+      {
+        "text": "试问",
+        "left": 1243.3,
+        "top": 125.5,
+        "width": 51
+      },
+      {
+        "text": "AI 陪改",
+        "left": 1302.3,
+        "top": 125.5,
+        "width": 67.2
+      },
+      {
+        "text": "⋯",
+        "left": 1377.5,
+        "top": 125.5,
+        "width": 34.5
+      }
+    ],
+    "trialTitleText": "当前没有关注文档，请先在写作页打开要试问的文档。"
+  },
+  "cardSidebar": {
+    "hasSearch": true,
+    "cappedPanes": 2,
+    "hasDraftBadge": true
+  },
+  "minWindow1024x670": {
+    "overflowX": 0,
+    "overflowY": 0
+  }
+}

@@ -97,91 +97,6 @@ pub struct EngineLibraryView {
     pub active_preset_id: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum LegacyKind {
-    Conversation,
-    Trial,
-}
-
-#[derive(Debug, Serialize)]
-pub struct LegacyRecord {
-    pub id: String,
-    pub kind: LegacyKind,
-    pub preset_id: Option<String>,
-    pub title: String,
-}
-
-#[derive(Debug, Default, Serialize)]
-pub struct LegacyIndex {
-    pub records: Vec<LegacyRecord>,
-    pub warnings: Vec<String>,
-}
-
-// 直接枚举档案。预设可能已删除，旧版本的试问引用也可能已随迁移退场。
-fn scan_legacy_dir(dir: &Path, kind: LegacyKind, index: &mut LegacyIndex) {
-    let entries = match fs::read_dir(dir) {
-        Ok(entries) => entries,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return,
-        Err(e) => {
-            index
-                .warnings
-                .push(format!("无法列出 {}：{e}", dir.display()));
-            return;
-        }
-    };
-    for entry in entries {
-        let entry = match entry {
-            Ok(entry) => entry,
-            Err(e) => {
-                index
-                    .warnings
-                    .push(format!("读取 {} 目录项失败：{e}", dir.display()));
-                continue;
-            }
-        };
-        let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) != Some("json") {
-            continue;
-        }
-        let result = (|| -> Result<LegacyRecord, String> {
-            if !entry.file_type().map_err(|e| e.to_string())?.is_file() {
-                return Err("不是常规档案文件".into());
-            }
-            let id = path
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .ok_or("文件名无效")?;
-            let (record_id, preset_id, title) = match kind {
-                LegacyKind::Conversation => {
-                    let record = crate::making_session::load_making_conversation(dir, id)
-                        .map_err(|e| e.to_string())?;
-                    (record.id, record.chain_id, record.title)
-                }
-                LegacyKind::Trial => {
-                    let record = super::load_trial_record(dir, id).map_err(|e| e.to_string())?;
-                    (record.id, Some(record.chain_id), record.question)
-                }
-            };
-            if id != record_id {
-                return Err("档案编号与文件名不符".into());
-            }
-            Ok(LegacyRecord {
-                id: record_id,
-                kind,
-                preset_id,
-                title,
-            })
-        })();
-        match result {
-            Ok(record) => index.records.push(record),
-            Err(e) => index
-                .warnings
-                .push(format!("已跳过 {}：{e}", path.display())),
-        }
-    }
-}
-
 // ========== 错误桥接（底层中文化文案完整保留） ==========
 
 fn map_card_error(error: card_store::CardStoreError) -> ChainLibraryError {
@@ -550,21 +465,6 @@ fn write_engine_file_atomic(
 // ========== store 方法（同一把库锁；命令层与写作侧的稳定入口） ==========
 
 impl ChainLibraryStore {
-    pub fn engine_legacy_index(&self) -> Result<LegacyIndex, ChainLibraryError> {
-        self.with_library(|dir| {
-            let mut index = LegacyIndex::default();
-            scan_legacy_dir(
-                &super::conversations_dir_in(dir),
-                LegacyKind::Conversation,
-                &mut index,
-            );
-            scan_legacy_dir(&super::trials_dir_in(dir), LegacyKind::Trial, &mut index);
-            index.records.sort_by(|a, b| a.id.cmp(&b.id));
-            index.warnings.sort();
-            Ok(index)
-        })
-    }
-
     /// 引擎库读取（锁内：首访问迁移 → 卡片库／预设库／在用状态一次读齐）。
     pub fn engine_library_read(&self) -> Result<EngineLibraryView, ChainLibraryError> {
         self.with_library(engine_library_read_in)
@@ -616,15 +516,6 @@ impl ChainLibraryStore {
 }
 
 // ========== Tauri 命令（任务 2.10 的 engine_* 命令族首批） ==========
-
-#[tauri::command]
-pub async fn engine_legacy_index(app: tauri::AppHandle) -> Result<LegacyIndex, String> {
-    let store = super::store_from_app(&app);
-    tauri::async_runtime::spawn_blocking(move || store.engine_legacy_index())
-        .await
-        .map_err(|e| format!("读取旧记录索引任务执行失败: {e}"))?
-        .map_err(|e| e.to_string())
-}
 
 /// 读取引擎库（卡片库＋预设库＋在用状态；首次访问时锁内迁移旧库）。
 #[tauri::command]
@@ -878,68 +769,6 @@ mod tests {
             );
             assert!(dir.join(ACTIVE_FILE_NAME).is_file());
         }
-    }
-
-    #[test]
-    fn legacy_index_reads_all_archives_and_reports_bad_files() {
-        use serde_json::json;
-
-        let base = tempfile::tempdir().unwrap();
-        let store = store_in(&base);
-        let module = module_dir_of(&base);
-        let empty = store.engine_legacy_index().unwrap();
-        assert!(empty.records.is_empty() && empty.warnings.is_empty());
-        assert!(!module.exists());
-
-        write_legacy(&module, &sample_library());
-        let library_before = fs::read(module.join("chains.json")).unwrap();
-        let conversations = module.join("conversations");
-        let trials = module.join("trials");
-        fs::create_dir(&conversations).unwrap();
-        fs::create_dir(&trials).unwrap();
-        let mut originals = Vec::new();
-        let mut expected = Vec::new();
-        for (id, owner) in [("a", Some("chain-a")), ("b", Some("gone")), ("c", None)] {
-            let data = json!({"id": id, "chain_id": owner, "title": "旧会话",
-                "created_at": "2026-01-01", "updated_at": "2026-01-01", "turns": []});
-            originals.push((conversations.join(format!("{id}.json")), data.to_string()));
-            expected.push(
-                json!({"id": id, "kind": "conversation", "preset_id": owner, "title": "旧会话"}),
-            );
-        }
-        for (id, owner) in [("trial-a", "chain-a"), ("trial-b", "gone")] {
-            let data = json!({"id": id, "chain_id": owner, "chain_name": "名字", "version_id": "v1",
-                "version_index": 1, "with_card": false, "question": "试问？", "reply_text": "回答",
-                "status": "success", "created_at": "2026-01-01T00:00:00Z", "work_title": "试用项目"});
-            originals.push((trials.join(format!("{id}.json")), data.to_string()));
-            expected
-                .push(json!({"id": id, "kind": "trial", "preset_id": owner, "title": "试问？"}));
-        }
-        originals.push((conversations.join("bad.json"), "{".into()));
-        originals.push((
-            trials.join("large.json"),
-            "x".repeat(super::super::MAX_TRIAL_RECORD_BYTES as usize + 1),
-        ));
-        for (path, data) in &originals {
-            fs::write(path, data).unwrap();
-        }
-
-        let index = store.engine_legacy_index().unwrap();
-        assert_eq!(
-            serde_json::to_value(index.records).unwrap(),
-            json!(expected)
-        );
-        assert_eq!(index.warnings.len(), 2);
-        for name in ["bad.json", "large.json"] {
-            assert!(index.warnings.iter().any(|w| w.contains(name)));
-        }
-        for (path, data) in originals {
-            assert_eq!(fs::read(path).unwrap(), data.as_bytes());
-        }
-        assert_eq!(
-            fs::read(module.join("chains.json")).unwrap(),
-            library_before
-        );
     }
 
     #[test]

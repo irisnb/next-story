@@ -1,0 +1,51 @@
+{
+  "results": [
+    {
+      "check": "Writing AI panel de-nested canvas, 36px context bar, and composer pod",
+      "status": "PASS",
+      "details": {
+        "windowBorderTop": "0px",
+        "headHeight": 36,
+        "sendImgWidth": 28,
+        "labelHidden": true
+      }
+    },
+    {
+      "check": "Prompt Engine Card View & 4-color semantic dots",
+      "status": "PASS",
+      "details": {
+        "title": "台词潜台词观察",
+        "greenDot": "rgb(22, 163, 74)",
+        "amberDot": "rgb(217, 119, 6)",
+        "buttonDots": 0
+      }
+    },
+    {
+      "check": "Prompt Engine AI Studio two-column layout & clean bubbles",
+      "status": "PASS",
+      "details": {
+        "sidebarHidden": true,
+        "cols": 2,
+        "rawDraftCollapsed": true,
+        "openingMetaCollapsed": true
+      }
+    },
+    {
+      "check": "Prompt Engine Preset dual-column roster",
+      "status": "PASS",
+      "details": {
+        "cols": 2,
+        "redDots": 3
+      }
+    },
+    {
+      "check": "1024x670 minimum window zero outer overflow",
+      "status": "PASS",
+      "details": {
+        "scrollWidth": 1024,
+        "scrollHeight": 670
+      }
+    }
+  ],
+  "runtimeErrors": []
+}

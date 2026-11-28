@@ -221,3 +221,61 @@ test("rename rejects externally changed name before calling write endpoint", asy
     assert.equal(writes.length, 0); assert.match(app.window.document.querySelector('dialog')!.textContent!, /已被删除或改名/);
   } finally { app.cleanup(); }
 });
+
+
+test("v7 sidebar lists cards directly, supports direct inline card editing, and renders two-column preset roster with semantic dots", async () => {
+  const calls: Array<{ cmd: string; args?: Record<string, unknown> }> = [];
+  const call: InvokeFn = async <T>(cmd: string, args?: Record<string, unknown>) => {
+    calls.push({ cmd, args: structuredClone(args) });
+    if (cmd === "card_save") {
+      const draft = args!.draft as Record<string, string>;
+      return { ...library.cards[0], ...draft } as T;
+    }
+    return structuredClone(library) as T;
+  };
+  let confirmedText = "";
+  const app = mount(call, async text => { confirmedText = text; return true; });
+  try {
+    await tick();
+    // 1. Left sidebar directly lists cards without needing a modal dialog
+    assert.ok(app.root.querySelector('.engine-sidebar [data-engine-action="open-card"][data-id="card-1"]'));
+    app.click('.engine-sidebar [data-engine-action="open-card"][data-id="card-1"]');
+    assert.match(app.root.querySelector('.engine-focus-title')!.textContent!, /共享卡/);
+    // 2. Direct inline editing saves card directly after single confirmation
+    app.click('[data-engine-action="direct-edit-card"]');
+    const nameInput = app.root.querySelector('[data-direct-field="name"]')! as unknown as HTMLInputElement;
+    const avoidInput = app.root.querySelector('[data-direct-field="avoid_when"]')! as unknown as HTMLTextAreaElement;
+    const bodyInput = app.root.querySelector('[data-direct-field="body"]')! as unknown as HTMLTextAreaElement;
+    const inputEvt = () => new app.window.Event("input") as unknown as Event;
+    nameInput.value = "直接改名后的卡"; nameInput.dispatchEvent(inputEvt());
+    avoidInput.value = "只核对事实时不用"; avoidInput.dispatchEvent(inputEvt());
+    bodyInput.value = "直接修改后的正文"; bodyInput.dispatchEvent(inputEvt());
+    app.click('[data-engine-action="save-direct-edit"]');
+    await tick();
+    assert.match(confirmedText, /预设甲、预设乙/);
+    const saveCall = calls.find(c => c.cmd === "card_save")!;
+    assert.ok(saveCall, "direct edit should invoke card_save");
+    assert.deepEqual(saveCall.args!.draft, {
+      slot_type: "requirement",
+      name: "直接改名后的卡",
+      body: "直接修改后的正文",
+      use_when: "适用",
+      avoid_when: "只核对事实时不用",
+    });
+    // 3. Preset view renders two-column side-by-side roster and semantic red dot for active preset
+    app.click('[data-engine-action="presets-home"]');
+    assert.ok(app.root.querySelector('.engine-preset-columns'));
+    assert.ok(app.root.querySelector('.ns-dot-red'));
+    assert.ok(app.root.querySelector('.engine-sidebar-foot [data-engine-action="new-preset"]'));
+    app.click('[data-engine-action="open-preset-card"][data-id="card-1"]');
+    assert.ok(app.root.querySelector('[data-engine-action="origin-preset"]'));
+    assert.ok(app.root.querySelector('.engine-sidebar-foot [data-engine-action="preset-create-card"]'));
+    app.click('[data-engine-action="origin-preset"]');
+    app.click('[data-engine-action="remove-preset-card"][data-id="card-1"]');
+    await tick();
+    const removeCall = calls.find(c => c.cmd === "preset_set_cards")!;
+    assert.deepEqual(removeCall.args, { presetId: "p1", baselineCardIds: ["card-1"], cardIds: [] });
+  } finally {
+    app.cleanup();
+  }
+});

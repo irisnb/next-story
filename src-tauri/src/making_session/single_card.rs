@@ -74,6 +74,22 @@ fn message(mode: CardSendMode, slot: CardSlotType, text: &str) -> String {
     }
 }
 
+fn match_header<'a>(line: &'a str, labels: &[&str]) -> Option<&'a str> {
+    let trimmed = line
+        .trim_start()
+        .trim_start_matches(['*', '-', '•', ' '])
+        .trim_start();
+    for label in labels {
+        if let Some(rest) = trimmed.strip_prefix(label) {
+            let rest = rest.trim_start_matches('*').trim_start();
+            if let Some(val) = rest.strip_prefix('：').or_else(|| rest.strip_prefix(':')) {
+                return Some(val.trim_start_matches('*').trim_start());
+            }
+        }
+    }
+    None
+}
+
 fn candidate(reply: &str, slot: CardSlotType) -> Option<CardContent> {
     if reply.matches(BEGIN).count() != 1 || reply.matches(END).count() != 1 {
         return None;
@@ -81,30 +97,75 @@ fn candidate(reply: &str, slot: CardSlotType) -> Option<CardContent> {
     let (_, tail) = reply.split_once(BEGIN)?;
     let (block, _) = tail.split_once(END)?;
     let normalized = block.replace("\r\n", "\n");
-    let mut lines = normalized.trim_matches('\n').lines();
-    if lines.next()? != format!("类型：{}", label(slot)) {
+    let mut slot_value: Option<String> = None;
+    let mut name: Option<String> = None;
+    let mut use_when: Option<String> = None;
+    let mut avoid_when: Option<String> = None;
+    let mut body: Option<String> = None;
+    let mut active_field: Option<&str> = None;
+
+    for line in normalized.lines() {
+        if active_field != Some("body") {
+            if let Some(val) = match_header(line, &["类型"]) {
+                slot_value = Some(val.trim().to_owned());
+                active_field = Some("type");
+                continue;
+            } else if let Some(val) = match_header(line, &["卡名"]) {
+                name = Some(val.to_owned());
+                active_field = Some("name");
+                continue;
+            } else if let Some(val) = match_header(line, &["什么情况下用", "何时用"]) {
+                use_when = Some(val.to_owned());
+                active_field = Some("use_when");
+                continue;
+            } else if let Some(val) = match_header(line, &["什么情况下不用", "何时不用"])
+            {
+                avoid_when = Some(val.to_owned());
+                active_field = Some("avoid_when");
+                continue;
+            } else if let Some(val) = match_header(line, &["正文"]) {
+                body = Some(val.to_owned());
+                active_field = Some("body");
+                continue;
+            }
+        }
+        let append = |target: &mut Option<String>, text: &str| {
+            if let Some(existing) = target {
+                if existing.is_empty() {
+                    *existing = text.to_owned();
+                } else {
+                    existing.push('\n');
+                    existing.push_str(text);
+                }
+            }
+        };
+        match active_field {
+            Some("name") if !line.trim().is_empty() => append(&mut name, line.trim()),
+            Some("use_when") => append(&mut use_when, line),
+            Some("avoid_when") => append(&mut avoid_when, line),
+            Some("body") => append(&mut body, line),
+            _ => {}
+        }
+    }
+
+    if slot_value.as_deref()? != label(slot) {
         return None;
     }
-    let field = |line: &str, prefix: &str| {
-        line.strip_prefix(prefix)
-            .filter(|v| !v.trim().is_empty())
-            .map(str::to_owned)
+    let clean = |opt: Option<String>| {
+        opt.map(|s| s.trim_matches('\n').to_owned())
+            .filter(|s| !s.trim().is_empty())
     };
-    let name = field(lines.next()?, "卡名：")?;
+    let name = clean(name)?;
     let (use_when, avoid_when) = if slot == CardSlotType::Requirement {
-        (
-            Some(field(lines.next()?, "什么情况下用：")?),
-            Some(field(lines.next()?, "什么情况下不用：")?),
-        )
+        (Some(clean(use_when)?), Some(clean(avoid_when)?))
     } else {
+        if use_when.is_some() || avoid_when.is_some() {
+            return None;
+        }
         (None, None)
     };
-    let body = std::iter::once(lines.next()?.strip_prefix("正文：")?)
-        .chain(lines)
-        .collect::<Vec<_>>()
-        .join("\n");
-    if body.trim().is_empty()
-        || body.chars().count() > 2000
+    let body = clean(body)?;
+    if body.chars().count() > 2000
         || use_when
             .iter()
             .chain(avoid_when.iter())
@@ -460,5 +521,26 @@ mod tests {
         assert_eq!(result.len(), 2);
         assert_eq!(result[0].role, "user");
         assert_eq!(result[1].role, "assistant");
+    }
+    #[test]
+    fn candidate_accepts_multiline_conditions_blank_lines_and_ascii_colons() {
+        let reply = "好的，我按你的意思整理了草稿：\n\n【卡草稿开始】\n\n**类型**: 做法卡\n**卡名**：台词潜台词观察\n\n**何时用**：\n1. 讨论人物对话、争执场面时；\n2. 人物言行不一或突然岔开话题时。\n\n**什么情况下不用**:\n只核对设定事实、场次时间线时。\n\n**正文**：\n第一段：观察嘴上说的与实际行动的错位。\n\n第二段：列出二至三种可能的潜台词方向。\n\n【卡草稿结束】";
+        let card =
+            candidate(reply, CardSlotType::Requirement).expect("multiline draft should parse");
+        assert_eq!(card.name, "台词潜台词观察");
+        assert_eq!(
+            card.use_when.as_deref(),
+            Some("1. 讨论人物对话、争执场面时；\n2. 人物言行不一或突然岔开话题时。")
+        );
+        assert_eq!(
+            card.avoid_when.as_deref(),
+            Some("只核对设定事实、场次时间线时。")
+        );
+        assert_eq!(
+            card.body,
+            "第一段：观察嘴上说的与实际行动的错位。\n\n第二段：列出二至三种可能的潜台词方向。"
+        );
+        // Posture card rejects condition fields even with multiline parser
+        assert!(candidate(reply, CardSlotType::Posture).is_none());
     }
 }

@@ -1,0 +1,970 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="stylesheet" href="/vendor/basecoat-css/basecoat.cdn.min.css" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Next Story</title>
+    <script src="/vendor/basecoat-css/js/all.min.js" defer></script>
+    <script type="module" crossorigin src="/assets/main-DdP-lLnO.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/styles-ChiuXPCT.js">
+    <link rel="modulepreload" crossorigin href="/assets/tauri-vendor-bvfgttQB.js">
+    <link rel="modulepreload" crossorigin href="/assets/editor-vendor-B_aHR7AI.js">
+    <link rel="stylesheet" crossorigin href="/assets/styles-BksGym9l.css">
+    <link rel="stylesheet" crossorigin href="/assets/main-CcTb6YZg.css">
+  </head>
+
+  <body>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+      <symbol id="i-list" viewBox="0 0 16 16"><path d="M6 4h7M6 8h7M6 12h7"/><rect x="2.4" y="3.2" width="1.6" height="1.6" fill="currentColor" stroke="none"/><rect x="2.4" y="7.2" width="1.6" height="1.6" fill="currentColor" stroke="none"/><rect x="2.4" y="11.2" width="1.6" height="1.6" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3.2v9.6M3.2 8h9.6"/></symbol>
+      <symbol id="i-chevron-right" viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5"/></symbol>
+      <symbol id="i-chevron-left" viewBox="0 0 16 16"><path d="M10 3.5L5.5 8 10 12.5"/></symbol>
+      <symbol id="i-more" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.1" fill="currentColor" stroke="none"/><circle cx="8" cy="8" r="1.1" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r="1.1" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+      <symbol id="i-stop" viewBox="0 0 16 16"><rect x="4.5" y="4.5" width="7" height="7"/></symbol>
+      <symbol id="i-reset" viewBox="0 0 16 16"><path d="M3.5 8a4.5 4.5 0 1 0 1.3-3.2"/><path d="M3 2.5v3h3"/></symbol>
+      <symbol id="i-export" viewBox="0 0 16 16"><path d="M2.5 9v4.5h11V9"/><path d="M8 1.5V10M4.8 7.2 8 10.4l3.2-3.2"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 16 16"><path d="M3 4.5h10"/><path d="M6 4.5V3h4v1.5"/><path d="M4.6 4.5l.7 9h5.4l.7-9"/><path d="M6.8 7v3.8M9.2 7v3.8"/></symbol>
+      <symbol id="i-pin" viewBox="0 0 16 16"><path d="M6.2 2.8h3.6v2.4l1.7 1.7H4.5l1.7-1.7z"/><path d="M8 6.9v6.3"/></symbol>
+      <symbol id="i-pencil" viewBox="0 0 16 16"><path d="M2.8 13.2l.8-3L11.4 2.4a1.4 1.4 0 0 1 2 2L5.8 12.4z"/><path d="M10.4 3.4l2 2"/></symbol>
+      <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4"/><path d="M10 10l3.5 3.5"/></symbol>
+      <symbol id="i-empty" viewBox="0 0 16 16"><path d="M3 4.5h10v6H8l-3 2.5V10.5H3z"/></symbol>
+      <symbol id="i-chevron-down" viewBox="0 0 16 16"><path d="M3.5 6L8 10.5 12.5 6"/></symbol>
+      <symbol id="i-doc" viewBox="0 0 16 16"><path d="M4 2.5h5l3 3v8H4z"/><path d="M9 2.5v3h3"/></symbol>
+      <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.2"/><path d="M8 7.2v4"/><circle cx="8" cy="5.1" r="0.6" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5m5-5-5 5 5 5"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7V5h6l2 2h10v13H3Z"/></symbol>
+    </svg>
+
+    <!-- Welcome Page -->
+    <main id="welcome-page" class="container">
+      <header class="home-brand">Next Story</header>
+      <div class="home-content">
+      <section class="home-entry">
+      <p class="subtitle">你的故事，从这里开始</p>
+      <h1 class="app-title">留一点空间，<br />写你的下一段故事。</h1>
+      <div class="welcome-actions">
+        <button id="btn-new-project" class="action-btn">
+          新建项目
+        </button>
+        <button id="btn-open-project" class="action-btn">
+          打开项目
+        </button>
+        <!-- 最近作品（batch-improvement-candidates 任务组 3④）：次级区块，紧凑列表行；
+             条目点击走与「打开作品」完全相同的打开流程 -->
+      </div>
+      </section>
+      <section class="recent-works">
+        <h2 class="recent-works-title">最近项目</h2>
+        <div id="recent-works-list" class="recent-works-list" aria-label="最近项目"></div>
+        <p id="recent-works-empty" class="recent-works-empty hidden">还没有最近项目。新建一个项目，或打开已有项目。</p>
+      </section>
+      </div>
+    </main>
+
+    <!-- New Project Form -->
+    <main id="new-project-page" class="container hidden">
+      <div class="form-container">
+        <h2 class="form-title">新建项目</h2>
+        
+        <div class="form-group">
+          <label class="form-label" for="project-name">项目名称</label>
+          <input type="text" id="project-name" class="form-input" placeholder="请输入项目名称" />
+          <p id="name-error" class="error-message hidden"></p>
+        </div>
+        
+        <div class="form-group">
+          <label class="form-label" for="save-location">保存位置</label>
+          <div class="location-input-group">
+            <input type="text" id="save-location" class="form-input" placeholder="请选择保存位置" readonly />
+            <button id="btn-browse" class="browse-btn">浏览...</button>
+          </div>
+          <p id="location-error" class="error-message hidden"></p>
+        </div>
+        
+        <div class="form-actions">
+          <button id="btn-cancel-new" class="btn-secondary">取消</button>
+          <button id="btn-create-project" class="btn-primary" disabled>创建</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Editor Page -->
+    <main id="editor-page" class="editor-page hidden">
+      <header class="editor-header">
+        <div class="project-identity">
+          <button id="btn-back-welcome" class="btn save-btn home-return" data-variant="ghost" data-size="icon-sm" type="button" aria-label="返回首页"><svg class="v5-icon" aria-hidden="true"><use href="#i-back"></use></svg></button>
+          <h1 id="current-project-name" class="project-name"></h1>
+        </div>
+        <nav class="editor-tabs" aria-label="模块导航">
+          <button id="tab-writing" class="tab-btn active" type="button">写作</button>
+          <button id="tab-files" class="tab-btn" type="button">文档管理</button>
+          <button id="tab-making" class="tab-btn" type="button">提示词引擎</button>
+          <button id="tab-settings" class="tab-btn" type="button">设置</button>
+        </nav>
+        <div class="editor-actions">
+          <span id="save-status" class="save-status">已保存</span>
+          <button id="btn-save" class="save-btn primary" disabled>保存</button>
+          <button id="btn-toggle-ai" class="save-btn">AI陪想</button>
+        </div>
+      </header>
+
+
+      <!-- 写作模块 -->
+      <section id="module-writing" class="module-view" aria-label="写作">
+        <div class="writing-doc-bar">
+          <button id="current-doc-toggle" class="current-doc-toggle" type="button" aria-expanded="false" aria-controls="document-list">
+            <svg class="v5-icon" aria-hidden="true"><use href="#i-doc"></use></svg>
+            <span id="current-document-name" class="current-doc-name"></span>
+            <span class="current-doc-caret" aria-hidden="true"></span>
+          </button>
+          <div id="document-list" class="document-list hidden" role="menu"></div>
+        </div>
+
+        <div id="find-bar" class="find-bar hidden" role="search" aria-label="查找替换">
+          <input type="text" id="find-input" class="find-input" placeholder="查找" aria-label="查找" />
+          <label class="find-case"><input type="checkbox" id="find-case-sensitive" />区分大小写</label>
+          <button id="btn-find-prev" class="toolbar-btn" type="button" disabled>上一个</button>
+          <button id="btn-find-next" class="toolbar-btn" type="button" disabled>下一个</button>
+          <span id="find-count" class="find-count" aria-live="polite"></span>
+          <input type="text" id="replace-input" class="replace-input" placeholder="替换为" aria-label="替换为" />
+          <button id="btn-replace" class="toolbar-btn" type="button" disabled>替换</button>
+          <button id="btn-replace-all" class="toolbar-btn" type="button" disabled>全部替换</button>
+          <button id="btn-find-close" class="toolbar-btn find-close" type="button" aria-label="关闭查找替换">关闭</button>
+        </div>
+
+        <div class="editor-main">
+          <div id="format-toolbar" class="format-toolbar" role="toolbar" aria-label="文本格式">
+            <select id="paragraph-style" class="toolbar-select" aria-label="段落样式">
+              <option value="" disabled>多种格式</option>
+              <option value="paragraph">正文</option>
+              <option value="heading1">一级标题</option>
+              <option value="heading2">二级标题</option>
+              <option value="heading3">三级标题</option>
+              <option value="heading4">四级标题</option>
+              <option value="heading5">五级标题</option>
+              <option value="heading6">六级标题</option>
+            </select>
+            <button id="btn-bold" class="toolbar-btn" type="button" aria-label="粗体" aria-pressed="false" title="粗体 (Ctrl+B)">B</button>
+            <button id="btn-italic" class="toolbar-btn" type="button" aria-label="斜体" aria-pressed="false" title="斜体 (Ctrl+I)">I</button>
+            <button id="btn-toolbar-underline" class="toolbar-btn" type="button" aria-label="下划线" aria-pressed="false" title="下划线 (Ctrl+U)"><span class="mark-underline">U</span></button>
+            <button id="btn-toolbar-strike" class="toolbar-btn" type="button" aria-label="删除线" aria-pressed="false"><span class="mark-strike">S</span></button>
+            <button id="btn-bullet-list" class="toolbar-btn" type="button" aria-label="无序列表" aria-pressed="false">• 列表</button>
+            <div class="ol-style-row">
+              <button id="btn-ordered-list" class="toolbar-btn" type="button" aria-label="有序列表" aria-pressed="false">1. 列表</button>
+              <button id="btn-ordered-list-style" class="ol-style-trigger" type="button" aria-label="有序列表编号样式" title="编号样式" aria-haspopup="true" aria-expanded="false" aria-controls="ordered-list-style-menu" disabled>
+                <span class="ol-style-caret" aria-hidden="true"></span>
+              </button>
+              <div id="ordered-list-style-menu" class="ol-style-menu hidden" role="menu" aria-label="有序列表编号样式">
+                <span id="ordered-list-style-current" class="ol-style-current"></span>
+                <button id="btn-ol-style-1" class="ol-style-item" type="button" role="menuitemradio" data-style="1" aria-checked="false"><span class="ol-style-mark" aria-hidden="true">1.</span>数字</button>
+                <button id="btn-ol-style-A" class="ol-style-item" type="button" role="menuitemradio" data-style="A" aria-checked="false"><span class="ol-style-mark" aria-hidden="true">A.</span>大写字母</button>
+                <button id="btn-ol-style-a" class="ol-style-item" type="button" role="menuitemradio" data-style="a" aria-checked="false"><span class="ol-style-mark" aria-hidden="true">a.</span>小写字母</button>
+                <button id="btn-ol-style-I" class="ol-style-item" type="button" role="menuitemradio" data-style="I" aria-checked="false"><span class="ol-style-mark" aria-hidden="true">I.</span>大写罗马</button>
+                <button id="btn-ol-style-i" class="ol-style-item" type="button" role="menuitemradio" data-style="i" aria-checked="false"><span class="ol-style-mark" aria-hidden="true">i.</span>小写罗马</button>
+              </div>
+            </div>
+            <button id="btn-undo" class="toolbar-btn" type="button" aria-label="撤销" title="撤销 (Ctrl+Z)">撤销</button>
+            <button id="btn-redo" class="toolbar-btn" type="button" aria-label="重做" title="重做 (Ctrl+Y)">重做</button>
+            <button id="btn-find" class="toolbar-btn" type="button" aria-label="查找" title="查找 (Ctrl+F)">查找</button>
+            <button id="btn-format-drawer" class="toolbar-btn format-drawer-toggle" type="button" aria-expanded="false" aria-controls="format-drawer">格式</button>
+          </div>
+
+          <div class="editor-body">
+            <div class="editor-notebooks">
+              <div id="editor-textarea" class="notebook-textarea" data-placeholder="在这里写作..."></div>
+              <div id="writing-empty-state" class="writing-empty-state hidden">这里还没有文档，去文档管理新建一篇吧</div>
+            </div>
+
+            <aside id="ai-dock" class="ai-dock" aria-live="polite">
+              <div id="ai-dock-divider" class="ai-dock-divider" role="separator" aria-label="调整 AI 面板宽度" aria-orientation="vertical" tabindex="0"></div>
+              <div class="ai-dock-header">
+                <span class="ai-dock-title">AI 陪想</span>
+                <span class="spacer"></span>
+                <div class="ai-dock-header-actions">
+                  <button id="ai-conversation-list-toggle" class="btn ai-discussion-toggle" data-variant="ghost" data-size="sm" type="button" aria-label="讨论列表" aria-expanded="false" aria-controls="ai-conversation-list">
+                    讨论 <span id="ai-dock-count" class="ai-dock-count">0</span>
+                  </button>
+                  <button id="ai-dock-maximize" class="btn ai-panel-maximize" data-variant="ghost" type="button" aria-pressed="false">最大化</button>
+                  <button id="ai-dock-collapse" class="btn ai-icon-btn" data-variant="ghost" data-size="icon-sm" type="button" aria-label="收起 AI 面板">
+                    <svg class="ai-ic"><use href="#i-close"></use></svg>
+                  </button>
+                </div>
+              </div>
+              <div id="ai-dock-notice" class="ai-dock-notice hidden" role="status" aria-live="polite"></div>
+              <div id="ai-conversation-list" class="ai-conversation-list hidden" aria-label="会话列表">
+                <div class="ai-conversation-list-header">
+                  <span class="ai-conversation-list-title">讨论</span>
+                  <button id="ai-list-new-conversation" class="ai-panel-btn ai-panel-btn-primary" type="button">新建讨论</button>
+                  <button id="ai-new-conversation" class="hidden" type="button" aria-label="新建讨论"></button>
+                  <button id="ai-conversation-list-close" class="ai-panel-btn" type="button">收起</button>
+                </div>
+                <div class="ai-conversation-list-search">
+                  <label class="ai-conversation-list-search-field">
+                    <svg class="ai-ic"><use href="#i-search"></use></svg>
+                    <input id="ai-conversation-list-filter" type="text" placeholder="筛选讨论…（标题或文档名）" />
+                  </label>
+                </div>
+                <div id="ai-conversation-list-items" class="ai-conversation-list-items"></div>
+                <div id="ai-conversation-list-empty" class="ai-conversation-list-empty hidden">
+                  <svg class="ai-ic ai-empty-icon"><use href="#i-empty"></use></svg>
+                  <p>还没有讨论。在正文里选中一段，点旁边的「AI」，或者直接在面板提问，就会开始第一个讨论。</p>
+                </div>
+              </div>
+              <div id="ai-dock-body" class="ai-dock-body"></div>
+            </aside>
+
+            <aside id="ai-dock-rail" class="ai-dock-rail hidden" aria-label="AI 停靠区窄轨">
+              <span class="ai-rail-label">AI 已收起</span>
+              <span id="ai-rail-dot" class="ai-rail-dot hidden" title="有提示：展开后查看"></span>
+              <button id="ai-rail-new" class="ai-rail-btn ai-rail-btn-primary" type="button" title="新建讨论">
+                <svg class="ai-ic"><use href="#i-plus"></use></svg>
+              </button>
+              <button id="ai-rail-list" class="ai-rail-btn" type="button" title="会话列表">
+                <svg class="ai-ic"><use href="#i-list"></use></svg>
+              </button>
+              <button id="ai-rail-expand" class="ai-rail-btn" type="button" title="展开停靠区">
+                <svg class="ai-ic"><use href="#i-chevron-left"></use></svg>
+              </button>
+            </aside>
+
+            <template id="ai-window-template">
+              <div class="ai-window">
+                <div class="ai-window-head" data-role="discussion-header">
+                  <span class="ai-window-status-dot" data-role="status-dot"></span>
+                  <span class="ai-window-title" data-role="title"></span>
+                  <span class="ai-window-doc" data-role="doc"></span>
+                  <div class="ai-window-actions">
+                  <button class="ai-win-btn ai-win-btn-icon" data-role="focus-switch" type="button" title="切换关注文档"><svg class="ai-ic"><use href="#i-doc"></use></svg></button>
+                  <span class="ai-window-badge hidden" data-role="badge"></span>
+                  <button class="ai-win-btn ai-win-btn-icon" data-role="materials-toggle" type="button" title="本次参考了什么"><svg class="ai-ic"><use href="#i-info"></use></svg></button>
+                  <button class="ai-win-btn ai-win-btn-stop hidden" data-role="stop" type="button">停止</button>
+                  <button class="ai-win-btn ai-win-btn-icon" data-role="more" type="button" title="更多"><svg class="ai-ic"><use href="#i-more"></use></svg></button>
+                  </div>
+                </div>
+                <div data-role="reading-request" class="ai-reading-request hidden" role="region" aria-label="等待补读授权">
+                  <div data-role="reading-request-title" class="ai-reading-request-title">AI 希望围绕这个问题补充阅读你的作品文档</div>
+                  <div class="ai-reading-request-content" tabindex="0" role="region" aria-label="补读理由与权限边界">
+                    <div data-role="reading-request-reason" class="ai-reading-request-reason"></div>
+                    <div data-role="reading-request-notes" class="ai-reading-request-notes"></div>
+                  </div>
+                  <div class="ai-reading-request-actions">
+                    <button data-role="reading-allow" class="ai-panel-btn ai-reading-allow" type="button">允许</button>
+                    <button data-role="reading-deny" class="ai-panel-btn" type="button">本次不允许</button>
+                  </div>
+                </div>
+                <div class="ai-window-body" data-role="body">
+                  <div data-role="snapshot-block" class="ai-block hidden">
+                    <div class="ai-block-label">本次选区</div>
+                    <pre data-role="snapshot-text" class="ai-snapshot"></pre>
+                  </div>
+                  <div data-role="materials-panel" class="ai-materials hidden">
+                    <div class="ai-materials-head">
+                      <span class="ai-materials-title">本次参考了什么</span>
+                      <button data-role="materials-close" class="ai-panel-btn" type="button">收起</button>
+                    </div>
+                    <div data-role="materials-body" class="ai-materials-body"></div>
+                  </div>
+                  <div data-role="reading-status" class="ai-reading-status hidden">
+                    <button data-role="reading-toggle" class="ai-reading-toggle" type="button">
+                      <span data-role="reading-status-line" class="ai-reading-status-line"></span>
+                    </button>
+                    <div data-role="reading-status-list" class="ai-reading-status-list hidden"></div>
+                  </div>
+                  <div data-role="welcome" class="ai-welcome hidden">想聊点什么？直接提问就好。</div>
+                  <div data-role="loading" class="ai-loading hidden">正在思考…</div>
+                  <pre data-role="response" class="ai-response hidden"></pre>
+                  <div data-role="conversation" class="ai-conversation hidden" aria-label="当前临时对话"></div>
+                  <div data-role="error-block" class="ai-error-block hidden">
+                    <div data-role="error-message" class="ai-error-message"></div>
+                    <button data-role="retry" class="ai-panel-btn" type="button">重试</button>
+                  </div>
+                  <div data-role="config-block" class="ai-config-block hidden">
+                    <div class="ai-config-message">还没有配置 AI 使用的 LLM。请先填写并保存配置，AI 才能工作。</div>
+                    <button data-role="go-config" class="ai-panel-btn" type="button">前往配置</button>
+                  </div>
+                  <div data-role="follow-up-error" class="ai-follow-up-error hidden">
+                    <div data-role="follow-up-error-message" class="ai-error-message"></div>
+                    <div class="ai-follow-up-error-actions">
+                      <button data-role="follow-up-retry" class="ai-panel-btn" type="button">重试</button>
+                      <button data-role="follow-up-edit" class="ai-panel-btn" type="button">修改问题</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="ai-window-input" data-role="input">
+                  <div data-role="focus-notice" class="ai-focus-notice hidden" role="status" aria-live="polite"></div>
+                  <div data-role="restriction-notice" class="ai-restriction-notice hidden" role="status" aria-live="polite">
+                    <div data-role="restriction-notice-message" class="ai-restriction-notice-message"></div>
+                    <button data-role="restriction-new-conversation" class="ai-panel-btn" type="button">新建讨论</button>
+                  </div>
+                  <form data-role="follow-up-form" class="ai-follow-up-form hidden">
+                    <label class="ai-follow-up-label" for="">继续追问</label>
+                    <textarea data-role="follow-up-input" class="ai-follow-up-input" rows="3" placeholder="围绕本次选区继续追问"></textarea>
+                    <button data-role="follow-up-send" class="ai-follow-up-send ai-send-mark" aria-label="发送" type="submit" disabled><img src="/assets/user-mark-StTm-hOS.png" alt="" aria-hidden="true"><span class="ai-send-label">发送</span></button>
+                  </form>
+                  <div data-role="direct-question" class="ai-direct-question hidden">
+                    <div data-role="direct-question-selection" class="ai-direct-question-selection hidden">
+                      <span class="ai-direct-question-selection-label">重点提示</span>
+                      <pre data-role="direct-question-selection-text" class="ai-direct-question-selection-text"></pre>
+                      <button data-role="direct-question-selection-remove" class="ai-panel-btn" type="button">移除</button>
+                    </div>
+                    <form data-role="direct-question-form" class="ai-direct-question-form">
+                      <label class="ai-direct-question-label">直接提问</label>
+                      <textarea data-role="direct-question-input" class="ai-direct-question-input" rows="3" placeholder="直接向 AI 提问…"></textarea>
+                      <button data-role="direct-question-send" class="ai-direct-question-send ai-send-mark" aria-label="提问" type="submit" disabled><img src="/assets/user-mark-StTm-hOS.png" alt="" aria-hidden="true"><span class="ai-send-label">提问</span></button>
+                    </form>
+                    <div data-role="direct-question-error" class="ai-error-block hidden">
+                      <div data-role="direct-question-error-message" class="ai-error-message"></div>
+                    </div>
+                    <div data-role="direct-question-config" class="ai-config-block hidden">
+                      <div class="ai-config-message">还没有配置 AI 使用的 LLM。请先填写并保存配置，AI 才能工作。</div>
+                      <button data-role="direct-question-go-config" class="ai-panel-btn" type="button">前往配置</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </template>
+
+            <aside id="format-drawer" class="format-drawer" aria-hidden="true" aria-label="格式面板">
+              <div class="format-drawer-header">
+                <span class="format-drawer-title">格式</span>
+                <button id="btn-format-drawer-close" class="ai-panel-btn" type="button">收起</button>
+              </div>
+              <div class="format-drawer-body">
+                <section class="drawer-group" aria-label="字符格式">
+                  <button id="btn-toggle-character-section" class="drawer-group-toggle" type="button" aria-expanded="true">
+                    <span class="drawer-group-title">字符</span>
+                    <span class="drawer-group-chevron" aria-hidden="true"></span>
+                  </button>
+                  <div class="drawer-group-content">
+                  <div class="drawer-inline">
+                    <button id="btn-underline" class="drawer-btn" type="button" aria-label="下划线" aria-pressed="false" title="下划线 (Ctrl+U)"><span class="mark-underline">下划线</span></button>
+                    <button id="btn-strike" class="drawer-btn" type="button" aria-label="删除线" aria-pressed="false"><span class="mark-strike">删除线</span></button>
+                  </div>
+                  <div class="drawer-field">
+                    <label class="drawer-label" for="select-font-family">字体</label>
+                    <select id="select-font-family" class="drawer-select">
+                      <option value="mixed" disabled>多种</option>
+                      <option value="">默认字体</option>
+                      <option value="宋体" style="font-family: 宋体">宋体</option>
+                      <option value="黑体" style="font-family: 黑体">黑体</option>
+                      <option value="楷体" style="font-family: 楷体">楷体</option>
+                      <option value="仿宋" style="font-family: 仿宋">仿宋</option>
+                      <option value="微软雅黑" style="font-family: 微软雅黑">微软雅黑</option>
+                      <option value="Arial" style="font-family: Arial">Arial</option>
+                      <option value="Times New Roman" style="font-family: 'Times New Roman'">Times New Roman</option>
+                      <option value="Courier New" style="font-family: 'Courier New'">Courier New</option>
+                    </select>
+                  </div>
+                  <div class="drawer-field">
+                    <label class="drawer-label" for="select-font-size">字号</label>
+                    <select id="select-font-size" class="drawer-select">
+                      <option value="mixed" disabled>多种</option>
+                      <option value="">默认字号</option>
+                      <option value="10.5pt">10.5pt（五号）</option>
+                      <option value="12pt">12pt（小四）</option>
+                      <option value="14pt">14pt（四号）</option>
+                      <option value="16pt">16pt（三号）</option>
+                      <option value="18pt">18pt（小二）</option>
+                      <option value="24pt">24pt（小一）</option>
+                      <option value="36pt">36pt</option>
+                    </select>
+                  </div>
+                  <div class="drawer-field">
+                    <label class="drawer-label" for="input-text-color">文字颜色</label>
+                    <div class="drawer-inline">
+                      <input type="color" id="input-text-color" class="drawer-color" value="#000000" />
+                      <button id="btn-clear-text-color" class="drawer-btn" type="button">清除颜色</button>
+                    </div>
+                  </div>
+                  <div class="drawer-field">
+                    <label class="drawer-label" for="input-highlight">背景高亮</label>
+                    <div class="drawer-inline">
+                      <input type="color" id="input-highlight" class="drawer-color" value="#ffffff" />
+                      <button id="btn-clear-highlight" class="drawer-btn" type="button">清除高亮</button>
+                    </div>
+                  </div>
+                  <button id="btn-clear-character-format" class="drawer-btn drawer-clear-btn" type="button">清除字符格式</button>
+                  </div>
+                </section>
+
+                <section class="drawer-group" aria-label="段落格式">
+                  <button id="btn-toggle-paragraph-section" class="drawer-group-toggle" type="button" aria-expanded="true">
+                    <span class="drawer-group-title">段落</span>
+                    <span class="drawer-group-chevron" aria-hidden="true"></span>
+                  </button>
+                  <div class="drawer-group-content">
+                  <div class="drawer-field">
+                    <span class="drawer-label">对齐</span>
+                    <div class="drawer-inline">
+                      <button id="btn-align-left" class="drawer-btn" type="button" aria-label="左对齐" aria-pressed="true">左</button>
+                      <button id="btn-align-center" class="drawer-btn" type="button" aria-label="居中对齐" aria-pressed="false">中</button>
+                      <button id="btn-align-right" class="drawer-btn" type="button" aria-label="右对齐" aria-pressed="false">右</button>
+                      <button id="btn-align-justify" class="drawer-btn" type="button" aria-label="两端对齐" aria-pressed="false">两端</button>
+                    </div>
+                  </div>
+                  <div class="drawer-field">
+                    <label class="drawer-label" for="select-line-height">行距</label>
+                    <select id="select-line-height" class="drawer-select">
+                      <option value="mixed" disabled>多种</option>
+                      <option value="">默认</option>
+                      <option value="1.0">1.0</option>
+                      <option value="1.15">1.15</option>
+                      <option value="1.5">1.5</option>
+                      <option value="2.0">2.0</option>
+                      <option value="2.5">2.5</option>
+                      <option value="3.0">3.0</option>
+                    </select>
+                  </div>
+                  <div class="drawer-field">
+                    <label class="drawer-label" for="select-spacing-before">段前间距</label>
+                    <select id="select-spacing-before" class="drawer-select">
+                      <option value="mixed" disabled>多种</option>
+                      <option value="">默认</option>
+                      <option value="0pt">0pt</option>
+                      <option value="6pt">6pt</option>
+                      <option value="12pt">12pt</option>
+                      <option value="18pt">18pt</option>
+                      <option value="24pt">24pt</option>
+                    </select>
+                  </div>
+                  <div class="drawer-field">
+                    <label class="drawer-label" for="select-spacing-after">段后间距</label>
+                    <select id="select-spacing-after" class="drawer-select">
+                      <option value="mixed" disabled>多种</option>
+                      <option value="">默认</option>
+                      <option value="0pt">0pt</option>
+                      <option value="6pt">6pt</option>
+                      <option value="12pt">12pt</option>
+                      <option value="18pt">18pt</option>
+                      <option value="24pt">24pt</option>
+                    </select>
+                  </div>
+                  <div class="drawer-field">
+                    <label class="drawer-label" for="select-text-indent">首行缩进</label>
+                    <select id="select-text-indent" class="drawer-select">
+                      <option value="mixed" disabled>多种</option>
+                      <option value="">无</option>
+                      <option value="2em">2em</option>
+                      <option value="4em">4em</option>
+                    </select>
+                  </div>
+                  <div class="drawer-field">
+                    <label class="drawer-label" for="select-indent-left">左缩进</label>
+                    <select id="select-indent-left" class="drawer-select">
+                      <option value="mixed" disabled>多种</option>
+                      <option value="">无</option>
+                      <option value="1em">1em</option>
+                      <option value="2em">2em</option>
+                      <option value="3em">3em</option>
+                    </select>
+                  </div>
+                  <div class="drawer-field">
+                    <label class="drawer-label" for="select-indent-right">右缩进</label>
+                    <select id="select-indent-right" class="drawer-select">
+                      <option value="mixed" disabled>多种</option>
+                      <option value="">无</option>
+                      <option value="1em">1em</option>
+                      <option value="2em">2em</option>
+                      <option value="3em">3em</option>
+                    </select>
+                  </div>
+                  <button id="btn-clear-paragraph-format" class="drawer-btn drawer-clear-btn" type="button">清除段落格式</button>
+                  </div>
+                </section>
+              </div>
+            </aside>
+          </div>
+        </div>
+
+        <div id="context-menu" class="context-menu hidden" role="menu" aria-label="编辑菜单">
+          <button id="ctx-cut" class="more-menu-btn" type="button" role="menuitem">剪切</button>
+          <button id="ctx-copy" class="more-menu-btn" type="button" role="menuitem">复制</button>
+          <button id="ctx-paste" class="more-menu-btn" type="button" role="menuitem">粘贴</button>
+          <button id="ctx-paste-plain" class="more-menu-btn" type="button" role="menuitem">粘贴为纯文本</button>
+          <div class="context-menu-separator" role="separator"></div>
+          <button id="ctx-link-create" class="more-menu-btn" type="button" role="menuitem">创建链接</button>
+          <div id="ctx-link-group" class="hidden">
+            <div class="context-menu-separator" role="separator"></div>
+            <button id="ctx-link-open" class="more-menu-btn" type="button" role="menuitem">打开链接</button>
+            <button id="ctx-link-edit" class="more-menu-btn" type="button" role="menuitem">编辑链接</button>
+            <button id="ctx-link-remove" class="more-menu-btn" type="button" role="menuitem">移除链接</button>
+          </div>
+        </div>
+
+        <div id="link-popover" class="link-popover hidden" role="menu" aria-label="链接操作">
+          <button id="link-open" class="more-menu-btn" type="button" role="menuitem">打开链接</button>
+          <button id="link-edit" class="more-menu-btn" type="button" role="menuitem">编辑链接</button>
+          <button id="link-remove" class="more-menu-btn" type="button" role="menuitem">移除链接</button>
+        </div>
+      </section>
+
+      <!-- 文件管理模块 -->
+      <section id="module-files" class="module-view hidden" aria-label="文档管理">
+        <div class="file-manager">
+          <div class="file-manager-toolbar">
+            <div class="file-page-heading"><span id="fm-project-name" class="page-eyebrow"></span><h2 class="page-title">文档管理</h2></div>
+            <button id="fm-new-document" class="btn file-action-btn" data-variant="primary" type="button">＋ 新建文档</button>
+            <button id="fm-new-folder" class="btn file-action-btn" data-variant="outline" type="button">新建文件夹</button>
+            <button id="fm-import-document" class="btn file-action-btn" data-variant="outline" type="button">导入</button>
+            <button id="btn-export" class="btn file-action-btn export-word-btn" data-variant="outline" type="button">导出</button>
+            <span id="fm-status" class="fm-status" aria-live="polite"></span>
+          </div>
+          <div class="file-structure-head"><strong>项目结构</strong><button id="fm-open-recycle-bin" class="btn file-action-btn" data-variant="ghost" type="button">回收站</button></div>
+          <p id="fm-ai-visibility-help" class="sr-only">可读的文档允许 AI 查看；不可读的文档与回收站内容不会提供给 AI。文件夹不单独设置。</p>
+          <div class="file-list-columns"><span>名称</span><span>AI 可读</span><span>最近修改</span><span></span></div>
+          <div id="fm-file-tree" class="file-tree"></div>
+          <div class="file-manager-footer">
+            <span id="fm-file-summary">0 个文件夹 · 0 篇文档</span><span>双击文档进入写作</span>
+          </div>
+        </div>
+        <div id="fm-recycle-bin" class="file-manager hidden">
+          <div class="recycle-bin-header">
+            <button id="fm-back-from-recycle" class="file-action-btn" type="button">返回文档管理</button>
+            <span class="recycle-bin-title">回收站</span>
+          </div>
+          <div id="fm-recycle-list" class="file-tree"></div>
+        </div>
+      </section>
+
+      <!-- 设置模块 -->
+      <section id="module-settings" class="module-view hidden" aria-label="设置">
+        <div class="form-container">
+          <section class="setting-section">
+            <details class="settings-drawer">
+              <summary class="setting-intro"><h3>API 连接</h3><span class="settings-description">填写 API 地址、API Key 与模型名。</span></summary>
+              <div class="setting-fields settings-drawer-body">
+
+                <div class="form-group">
+                  <label class="form-label" for="api-base-url">API 地址</label>
+                  <input type="text" id="api-base-url" class="form-input" placeholder="例如 https://api.openai.com/v1" />
+                  <p class="form-help">不要填写 /chat/completions。远程地址必须使用 HTTPS；本机 localhost 可使用 HTTP。</p>
+                  <p id="api-base-url-error" class="error-message hidden"></p>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="api-key">API Key</label>
+                  <input type="password" id="api-key" class="form-input" placeholder="例如 sk-..." />
+                  <p class="form-help">密钥保存在 Windows 凭据管理器，只发送给填写的 API 地址。请使用可信服务。</p>
+                  <p id="api-key-error" class="error-message hidden"></p>
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label" for="model-name">模型名</label>
+                  <input type="text" id="model-name" class="form-input" placeholder="例如 gpt-4o-mini" />
+                  <p id="model-name-error" class="error-message hidden"></p>
+                </div>
+
+                <details class="settings-advanced">
+                  <summary>高级参数</summary>
+                  <div class="form-group">
+                    <label class="form-label" for="max-tokens">单次生成上限（可选）</label>
+                    <input type="text" id="max-tokens" class="form-input" inputmode="numeric" placeholder="留空使用默认 131072" />
+                    <p class="form-help">按所用端点支持的范围填写（整数）；留空即使用默认值。</p>
+                    <p id="max-tokens-error" class="error-message hidden"></p>
+                  </div>
+                </details>
+
+                <p id="llm-save-status" class="save-status">未保存</p>
+
+                <div class="form-actions">
+                  <button id="btn-back-config" class="btn-secondary">返回写作</button>
+                  <button id="btn-test-config" class="btn-secondary" disabled>测试连接</button>
+                  <button id="btn-save-config" class="btn-primary" disabled>保存设置</button>
+                </div>
+                <details class="settings-data-note"><summary>发送哪些材料</summary><p>测试连接只发送固定测试语句与密钥。常规讨论会发送问题、可选选区、讨论历史，以及关注文档现场内容（含未保存修改）、获准目录与跨文档字面检索片段；及时召唤首轮使用冻结选区。补读需要授权；不可读文档与回收站内容不会提供。第三方的数据处理遵循其服务协议。AI 回复为临时材料，不会自动写入文档。</p></details>
+              </div>
+            </details>
+          </section>
+          <section class="display-preferences setting-section" aria-label="写作显示">
+            <details class="settings-drawer">
+              <summary class="setting-intro"><h3>写作显示</h3><span class="settings-description">调整正文区域的宽度与四周留白。</span></summary>
+              <div class="settings-drawer-body">
+                <div class="display-preferences-grid">
+                  <label>正文宽度<button id="btn-column-width" type="button" aria-label="切换写作宽度">标准 · 720</button></label>
+                  <label>四周留白<button id="btn-margin" type="button" aria-label="切换稿纸留白">标准</button></label>
+                  <label>稿纸外背景<select id="writing-background"><option value="gray">浅灰</option><option value="white">白色</option><option value="warm">暖灰</option></select></label>
+                  <p class="form-help">空间不足时正文自动收窄。显示设置不改变文档或导出内容。</p>
+                </div>
+              </div>
+            </details>
+          </section>
+          <section class="setting-section" aria-label="帮助">
+            <details class="settings-help settings-drawer">
+              <summary class="setting-intro"><h3>帮助</h3><span class="settings-description">重看软件引导，翻常见问题。</span></summary>
+              <div class="help-section-body settings-drawer-body">
+                <div class="help-replay">
+                  <p class="form-help">第一次打开软件时的四张引导卡，随时可以重看。</p>
+                  <button id="btn-replay-first-run-guide" class="btn-secondary" type="button">重看软件引导</button>
+                </div>
+                <div id="help-faq-list" class="help-faq-list" aria-label="常见问题"></div>
+              </div>
+            </details>
+          </section>
+          <section class="setting-section" aria-label="软件更新">
+            <details class="settings-update settings-drawer">
+              <summary class="setting-intro">
+                <h3>软件更新</h3>
+                <span class="settings-description">查看当前版本，检查并安装新版本。</span>
+                <span id="update-badge" class="update-badge hidden"
+                      data-hint="有新版本可用，展开软件更新分区查看详情">有新版</span>
+              </summary>
+              <div class="settings-drawer-body">
+                <div class="update-section">
+                  <p class="form-help">检查是否有新版本；网络不便时也可以打开下载页手动下载。</p>
+                  <button id="btn-check-update" class="btn-secondary" type="button">检查更新</button>
+                  <p id="update-status" class="form-help hidden" role="status"></p>
+                  <p id="update-version" class="form-help"></p>
+                </div>
+              </div>
+            </details>
+          </section>
+        </div>
+      </section>
+
+      <!-- 提示词引擎（原制作模块）（add-chain-mindmap-v0）：状态条常驻＋内容区双标签「导图｜调整对话」＋
+           链路库左栏。导图按 v10 定稿：三区同构（自定义要求／固定底座／每轮动态）＋
+           箭头汇入组装＋输出象征块；姿态／背景／方式插槽不出现占位；无拖拽／步骤编号／
+           卡片间执行箭头；一切加／改／删经制作对话。 -->
+      <section id="module-making" class="module-view hidden" aria-label="提示词引擎">
+        <div class="making-intro">
+          定制 AI 回应的方向与说话方式。浏览、保存和启用是独立的操作。
+          <details><summary>了解更多</summary><p>预设对所有项目共用。保存产生一个版本，启用后从下一轮开始使用；正在生成的回应保留发起时的版本。调整对话与写作页讨论相互独立。</p></details>
+        </div>
+        <!-- 顶部当前链路状态条：只反映全局当前链路（链路库 active），不随浏览变化 -->
+        <div id="making-status-bar" class="making-status-bar" role="status" aria-live="polite">
+          <div id="making-status-active" class="making-status-active hidden">
+            <span class="making-status-main">
+              <span id="making-status-text" class="making-status-text"></span>
+              <span class="making-status-sep" aria-hidden="true">｜</span>
+              <span class="making-status-shared">所有项目共用</span>
+            </span>
+            <span class="making-status-timing">从下一轮开始使用；正在生成的回复沿用发起时的版本</span>
+          </div>
+          <div id="making-status-idle" class="making-status-idle hidden">当前未启用预设，使用日常陪想</div>
+          <div id="making-status-error" class="making-status-error hidden" role="alert"></div>
+        </div>
+
+        <!-- 中等宽度：链路库收拢为按钮入口（默认与宽窗口下不显示，显隐由 CSS 控制） -->
+        <div id="making-collapsed-bar" class="making-collapsed-bar">
+          <button id="making-library-toggle" class="making-library-toggle" type="button" aria-expanded="false" aria-controls="making-chain-library">预设库</button>
+        </div>
+
+        <!-- 内容区双标签「导图｜调整对话」：宽窄常驻；切换只改 data-making-view 属性，
+             不重建 DOM（保留未发送输入与浏览位置）；状态条常驻在标签之上 -->
+        <div id="making-view-switch" class="making-view-switch" role="tablist" aria-label="提示词引擎页视图切换">
+          <button id="making-view-map-btn" class="making-view-switch-btn active" type="button" role="tab" aria-selected="true" aria-controls="making-inspector">导图</button>
+          <button id="making-view-chat-btn" class="making-view-switch-btn" type="button" role="tab" aria-selected="false" aria-controls="making-conversation-pane">调整对话</button>
+        </div>
+
+        <div class="making-main">
+          <!-- 左：链路库（找成品：名称／当前启用版本／有无新草稿；点击只查看） -->
+          <aside id="making-chain-library" class="making-chain-library" aria-label="预设库">
+            <div class="making-library-head">
+              <span class="making-library-title">预设库</span>
+              <span class="spacer"></span>
+              <button id="making-library-close-btn" class="making-mini-btn making-library-close" type="button" aria-label="收起预设库">收起</button>
+              <button id="making-new-chain-btn" class="making-mini-btn" type="button">新建预设</button>
+            </div>
+            <form id="making-new-chain-form" class="making-new-chain-form hidden">
+              <label class="making-field-label" for="making-new-chain-name">预设名称</label>
+              <input type="text" id="making-new-chain-name" class="making-new-chain-input" placeholder="给这套想法起个名字" />
+              <span class="making-new-chain-actions">
+                <button id="making-new-chain-confirm" class="making-mini-btn primary" type="submit">创建</button>
+                <button id="making-new-chain-cancel" class="making-mini-btn" type="button">取消</button>
+              </span>
+            </form>
+            <div id="making-chain-list" class="making-chain-list" role="list"></div>
+            <div id="making-chain-empty" class="making-chain-empty hidden">
+              <p class="making-chain-empty-title">还没有预设。</p>
+              <p>说说你希望 AI 多做什么、少做什么，从一句话开始就行。</p>
+            </div>
+          </aside>
+
+          <!-- 中：导图标签内容区（正在看什么）。图区容器独立：组装流＋输出块以图区为
+               基准垂直居中；快捷小窗唯一挂载位在图区内；阅读说明条在图区容器之外贴底，
+               不参与居中计算 -->
+          <section id="making-inspector" class="making-inspector" aria-label="导图">
+            <div id="making-inspector-empty" class="making-inspector-empty">
+              <p>从左侧选择一个预设，查看它的组装结构。</p>
+            </div>
+            <div id="making-inspector-content" class="making-inspector-content hidden">
+              <!-- 版本操作区（B 定稿两行结构，fix-ui-friction-2026-10）：上行＝正在查看
+                   标题＋版本状态标注＋「正在使用」；下行＝版本下拉＋删除链路（次要样式）＋
+                   右侧单一状态化主按钮（启用／回退／停用三态合一，无独立停用按钮） -->
+              <header class="making-inspector-head making-version-operations" aria-label="版本操作区">
+                <div class="making-operations-identity">
+                  <h2 id="making-inspector-title" class="making-inspector-title"></h2>
+                  <span id="making-inspector-state" class="making-inspector-state"></span>
+                  <span class="making-version-using">正在使用：未启用预设</span>
+                </div>
+                <div class="making-operations-actions">
+                  <label class="making-field-label" for="making-version-select">版本</label>
+                  <select id="making-version-select" class="making-version-select" aria-label="版本记录"></select>
+                  <span class="making-operations-sep" aria-hidden="true"></span>
+                  <button id="making-delete-chain-btn" class="making-action-btn making-delete-chain-btn" type="button">删除预设</button>
+                  <button id="making-primary-btn" class="making-action-btn primary making-primary-btn" type="button"></button>
+                </div>
+              </header>
+
+              <h3 id="making-composition-title" class="making-composition-title">提示词组成</h3>
+
+              <!-- 图区（零件、组装、输出的组成关系）。连线 SVG 只承载「分区→组装」
+                   「组装→输出」两类流线，箭头由控制器渲染时挂载；卡片节点不生成
+                   任何连线，路径由控制器按视图模型的连线数据渲染 -->
+              <div id="making-graph" class="making-graph" role="group" aria-labelledby="making-composition-title">
+                <svg id="making-wires" class="making-wires" viewBox="0 0 840 440" aria-hidden="true">
+                  <defs>
+                    <marker id="making-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+                      <path d="M1 1 L7 4 L1 7"></path>
+                    </marker>
+                  </defs>
+                  <g id="making-wire-paths"></g>
+                </svg>
+
+                <!-- 三区之一：自定义要求（可改·可加；定高＋区内滚动，ghost 在滚动内容尾部） -->
+                <section id="making-zone-custom" class="making-zone making-zone-custom" aria-label="自定义提示词">
+                  <header class="making-zone-heading">
+                    <h4 class="making-zone-title">
+                      <button id="making-custom-trigger" class="making-zone-trigger" type="button" aria-expanded="false" aria-controls="making-quick-panel">自定义提示词</button>
+                    </h4>
+                    <span class="making-zone-suffix">可改 · 可加</span>
+                  </header>
+                  <p id="making-zone-subtitle" class="making-zone-subtitle">规定回应的方向与说话方式</p>
+                  <div id="making-zone-scroll" class="making-zone-scroll" tabindex="0" aria-label="自定义提示词内容，可滚动">
+                    <section class="making-card-group" aria-label="做法卡">
+                      <div class="making-group-title">
+                        <h4>做法卡 <span id="making-card-count" class="making-card-count">· 0 张卡</span></h4>
+                      </div>
+                      <div id="making-card-list" class="making-slot-list" role="list"></div>
+                      <p id="making-no-cards" class="making-no-cards hidden">这个版本还没有卡片。可以在调整对话里口述要求，让助手起草。</p>
+                      <button id="making-add-card-btn" class="making-ghost" type="button" aria-expanded="false" aria-controls="making-quick-panel">＋ 添加做法卡</button>
+                    </section>
+                    <section id="making-posture-group" class="making-card-group making-posture-group" aria-label="说法卡">
+                      <div class="making-group-title">
+                        <h4>说法卡 <span id="making-posture-card-count" class="making-card-count">· 0 张卡</span></h4>
+                      </div>
+                      <div id="making-posture-card-list" class="making-slot-list" role="list"></div>
+                      <button id="making-add-posture-btn" class="making-ghost" type="button" aria-expanded="false" aria-controls="making-quick-panel">＋ 添加说法卡</button>
+                    </section>
+                  </div>
+                </section>
+
+                <!-- 三区之二：固定底座（所有链路共用·只读；内容与样式在任何链路、任何版本完全一致） -->
+                <button id="making-base-node" class="making-zone making-source-node making-base-node" type="button" aria-expanded="false" aria-controls="making-quick-panel">
+                  <span class="making-zone-heading"><strong>公用基础提示词</strong><span>共用 · 只读</span></span>
+                  <span class="making-zone-items"><span>红线</span><span>基本立场</span><span>工具</span><span>材料规则</span></span>
+                </button>
+
+                <!-- 三区之三：每轮动态（自动；无 hover 可点态） -->
+                <button id="making-dynamic-node" class="making-zone making-source-node making-auto-node" type="button" aria-expanded="false" aria-controls="making-quick-panel">
+                  <span class="making-zone-heading"><strong>本次问题与材料</strong><span>自动</span></span>
+                  <span class="making-zone-items"><span>你的问题</span><span>参考材料</span><span>提问方式</span></span>
+                </button>
+
+                <!-- 组装（三区箭头汇入处；非交互） -->
+                <div class="making-assembly-node"><strong>组装</strong><span>汇合三路内容</span></div>
+
+                <!-- 输出象征块：纯象征、不可点、无任何详情入口、无 hover 可点态 -->
+                <div id="making-output-node" class="making-output-node" aria-label="完整提示词，组装输出示意">
+                  <strong>完整提示词</strong>
+                  <span>发给 AI 的说明</span>
+                </div>
+
+                <!-- 统一详情快捷小窗：唯一挂载位（卡区右侧邻接、垂直以图区为基准居中；
+                     卡片／自定义要求／固定底座／每轮动态／添加说明共用同位同尺寸） -->
+                <div id="making-quick-panel" class="making-quick-panel hidden"></div>
+              </div>
+
+              <!-- 全页详情（占满导图视图；明确返回入口）。卡片＝五项＋底部操作转制作对话；
+                   固定底座／每轮动态＝只读说明，无任何操作或配置控件 -->
+              <section id="making-full-detail" class="making-full-detail hidden" aria-label="完整详情">
+                <header class="making-full-top">
+                  <div>
+                    <p id="making-full-eyebrow" class="making-full-eyebrow"></p>
+                    <h3 class="making-full-title">完整详情</h3>
+                  </div>
+                  <button id="making-full-back" class="making-action-btn" type="button">返回导图 · 快捷详情</button>
+                </header>
+                <section id="making-card-panel" class="making-card-panel hidden" aria-label="卡片检视"></section>
+                <div id="making-full-readonly" class="making-full-readonly hidden"></div>
+              </section>
+
+              <!-- 阅读说明条：图区容器之外贴底，固定三句（不参与图区垂直居中计算） -->
+              <aside id="making-reading-notes" class="making-reading-notes" aria-label="阅读说明">
+                <strong>阅读说明</strong>
+                <p>箭头只表示流向组装，不表示卡片执行顺序</p>
+                <p>启用对象是整个预设版本</p>
+                <p>展示预设的组装结构与适用条件，不代表 AI 内部思考过程。</p>
+              </aside>
+              <section class="making-response-guide" aria-label="回应流程说明">
+                <h3>Next Story 怎样回应你的问题</h3>
+                <div class="making-response-steps"><span>写作页提问</span>→<span>准备获准材料</span>→<span>组装提示词</span>→<span>AI 生成回应</span>→<span>讨论内显示</span></div>
+                <details><summary>展开详情</summary><p>常规讨论使用关注文档的现场材料、允许查看的目录及跨文档字面检索片段。材料不足时，AI 可请求补读：允许后只读获准材料，拒绝后按现有材料继续。授权可随时关闭。</p><p>这是只读工作说明，不代表本轮运行状态或 AI 内部思考过程。AI 回复是临时材料，由你决定是否亲手放入文档。</p></details>
+              </section>
+            </div>
+          </section>
+
+          <!-- 「调整对话」标签内容区（做零件；add-chain-mindmap-v0 起为内容区双标签之一，
+               DOM 与行为原样保留）：会话按链路组织：空态引导＋最近会话／历史列表 -->
+          <aside id="making-conversation-pane" class="making-conversation-pane" aria-label="调整对话">
+            <header class="making-conversation-head">
+              <h2 class="making-conversation-title">正在调整：<span id="making-conversation-object">未选择</span></h2>
+            </header>
+            <div id="making-conversation-body" class="making-conversation-body">
+              <!-- 空态：无制作对象时的引导＋所浏览链路的最近会话入口 -->
+              <div id="making-conversation-empty" class="making-conversation-empty">
+                <p class="making-conversation-hint">说说你希望 AI 多做什么、少做什么，从一句话开始就行。</p>
+                <button id="making-conversation-start-btn" class="making-action-btn primary" type="button">开始新会话</button>
+                <div id="making-conversation-recent" class="making-recent hidden"></div>
+              </div>
+              <!-- 会话打开后的主区：工具条＋历史列表＋提示＋转录 -->
+              <div id="making-conversation-active" class="making-conversation-active hidden">
+                <div class="making-session-bar">
+                  <span id="making-session-title" class="making-session-title"></span>
+                  <span class="spacer"></span>
+                  <button id="making-session-new-btn" class="making-mini-btn" type="button">新会话</button>
+                  <button id="making-session-history-btn" class="making-mini-btn" type="button" aria-expanded="false" aria-controls="making-session-history-list">历史会话</button>
+                </div>
+                <div id="making-session-history-list" class="making-session-history hidden"></div>
+                <p id="making-session-notice" class="making-session-notice hidden" role="status" aria-live="polite"></p>
+                <div id="making-session-messages" class="making-session-messages" role="log" aria-live="polite"></div>
+              </div>
+              <!-- 试问区（add-making-module-core 任务 6.2/6.3/6.5，车道 F2b）：从卡草稿
+                   面板「开始试问」展开。问题先过目再运行；运行状态与补读授权如实呈现；
+                   对照为显式动作；试问不切全局链路、不产生讨论档案。 -->
+              <section id="making-trial-panel" class="making-trial-panel hidden" aria-label="试问">
+                <header class="making-trial-head">
+                  <h3 class="making-trial-title">试问</h3>
+                  <span class="spacer"></span>
+                  <button id="making-trial-close" class="making-mini-btn" type="button">收起</button>
+                </header>
+                <!-- 设置（试问问题先过目）：所试链路·版本／试用作品／关注文档／必填问题 -->
+                <form id="making-trial-form" class="making-trial-form hidden">
+                  <p id="making-trial-meta" class="making-trial-meta"></p>
+                  <label class="making-field-label" for="making-trial-focus">关注文档</label>
+                  <select id="making-trial-focus" class="making-trial-focus" aria-label="试问的关注文档"></select>
+                  <label class="making-field-label" for="making-trial-question">试问问题（先过目，可修改）</label>
+                  <textarea id="making-trial-question" class="making-trial-question" rows="3" placeholder="写下这次试问要问的问题，过目后再开始"></textarea>
+                  <p class="making-trial-note">试问走真实的日常陪想流程：材料自动附带、按需补读照旧请求授权；默认只跑带卡一版，不带卡对照需显式发起。试问不会启用这版卡片，也不产生讨论档案。</p>
+                  <p id="making-trial-guard" class="making-trial-guard hidden" role="alert"></p>
+                  <div class="making-trial-actions">
+                    <button id="making-trial-cancel" class="making-mini-btn" type="button">取消</button>
+                    <button id="making-trial-start" class="making-mini-btn primary" type="submit" disabled>开始试用</button>
+                  </div>
+                </form>
+                <!-- 运行区：环境行＋证据块（带卡/对照并列，流式渲染与授权呈现） -->
+                <div id="making-trial-run" class="making-trial-run hidden">
+                  <p id="making-trial-run-meta" class="making-trial-meta"></p>
+                  <div id="making-trial-runs" class="making-trial-runs" role="log" aria-live="polite"></div>
+                </div>
+              </section>
+            </div>
+            <form id="making-conversation-form" class="making-conversation-form" aria-label="调整对话输入">
+              <label class="making-field-label" for="making-conversation-input">调整对话输入</label>
+              <textarea id="making-conversation-input" class="making-conversation-input" rows="3" placeholder="先开始或继续一个会话"></textarea>
+              <span class="making-form-actions">
+                <button id="making-conversation-stop" class="making-mini-btn" type="button" hidden>停止</button>
+                <button id="making-conversation-send" class="making-mini-btn ai-send-mark" aria-label="发送" type="submit" disabled><img src="/assets/user-mark-StTm-hOS.png" alt="" aria-hidden="true"><span class="ai-send-label">发送</span></button>
+              </span>
+            </form>
+          </aside>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="leave-dialog" class="leave-dialog" aria-labelledby="leave-dialog-title" aria-describedby="leave-dialog-description">
+      <div class="leave-dialog-content">
+        <h2 id="leave-dialog-title" class="form-title">有未保存修改</h2>
+        <p id="leave-dialog-description" class="leave-dialog-description">离开前是否保存未保存的修改？</p>
+        <div class="leave-dialog-actions">
+          <button id="btn-save-and-leave" class="btn-primary">保存并离开</button>
+          <button id="btn-discard-and-leave" class="btn-secondary danger">不保存并离开</button>
+          <button id="btn-cancel-leave" class="btn-secondary">取消</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- 统一导出对话框（add-pdf-and-markdown-export design 决策 2）：格式三选一
+         （默认 Word）、范围三选一（默认当前文档，含文件夹树选择器）、文件名自动
+         建议可改；确认后再弹原生保存对话框（过滤器随格式）。 -->
+    <dialog id="export-dialog" class="export-dialog" aria-labelledby="export-dialog-title">
+      <div class="export-dialog-content">
+        <h2 id="export-dialog-title" class="form-title">导出</h2>
+        <div class="export-dialog-field">
+          <span class="drawer-label">格式</span>
+          <div id="export-format-options" class="export-dialog-inline">
+            <label class="export-format-option"><input type="radio" name="export-format" value="word" checked> Word</label>
+            <label class="export-format-option"><input type="radio" name="export-format" value="pdf"> PDF</label>
+            <label class="export-format-option"><input type="radio" name="export-format" value="markdown"> Markdown</label>
+          </div>
+        </div>
+        <div class="export-dialog-field">
+          <label class="drawer-label" for="export-scope">范围</label>
+          <select id="export-scope" class="drawer-select"></select>
+        </div>
+        <div class="export-dialog-field">
+          <label class="drawer-label" for="export-filename">文件名</label>
+          <input type="text" id="export-filename" class="form-input" placeholder="导出文件名" />
+        </div>
+        <div class="export-dialog-actions">
+          <button id="btn-export-cancel" class="btn-secondary" type="button">取消</button>
+          <button id="btn-export-confirm" class="btn-primary" type="button">导出</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- 文档导入预检对话框（add-word-import design D6 建立，add-markdown-import、
+         add-fdx-import 先后接入 .md 与 .fdx）：一句话结论＋可折叠损耗明细（完整呈现、
+         绝不省略）＋拆分二选一（默认不拆）＋目标位置（默认根级）；.md 文件额外面呈
+         软换行接合说明。确认前不写入任何内容，取消＝零副作用。骨架复用统一导出对话框。 -->
+    <dialog id="document-import-dialog" class="export-dialog" aria-labelledby="document-import-dialog-title">
+      <div class="export-dialog-content">
+        <h2 id="document-import-dialog-title" class="form-title">导入文档</h2>
+        <p id="document-import-conclusion" class="document-import-conclusion"></p>
+        <p id="document-import-structure" class="document-import-structure"></p>
+        <p id="document-import-note" class="document-import-note hidden"></p>
+        <details id="document-import-losses" class="document-import-losses hidden">
+          <summary>有内容需要降级或丢弃（点开查看明细）</summary>
+          <ul id="document-import-loss-list" class="document-import-loss-list"></ul>
+        </details>
+        <div id="document-import-split-field" class="export-dialog-field hidden">
+          <span class="drawer-label">拆分方式</span>
+          <div class="export-dialog-inline">
+            <label class="export-format-option"><input type="radio" name="document-import-split" value="whole" id="document-import-split-whole" checked> 不拆分，整个文件作为一个文档</label>
+            <label class="export-format-option"><input type="radio" name="document-import-split" value="split" id="document-import-split-by-marker"> <span id="document-import-split-marker-label"></span></label>
+          </div>
+        </div>
+        <div class="export-dialog-field">
+          <label class="drawer-label" for="document-import-target">导入到</label>
+          <select id="document-import-target" class="drawer-select"></select>
+        </div>
+        <p id="document-import-error" class="error-message hidden"></p>
+        <div class="export-dialog-actions">
+          <button id="btn-document-import-cancel" class="btn-secondary" type="button">取消</button>
+          <button id="btn-document-import-confirm" class="btn-primary" type="button">确认导入</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- 首启引导与帮助（first-run-guide-and-help）：四卡共用骨架，内容与步骤状态由控制器填充。 -->
+    <dialog id="first-run-guide-dialog" class="first-run-guide-dialog" aria-labelledby="first-run-guide-title">
+      <div class="first-run-guide-card">
+        <div class="first-run-guide-head">
+          <h2 id="first-run-guide-title" class="first-run-guide-title"></h2>
+          <button id="first-run-guide-skip" class="btn-secondary" type="button">跳过</button>
+        </div>
+        <div id="first-run-guide-body" class="first-run-guide-body"></div>
+        <div class="first-run-guide-foot">
+          <div id="first-run-guide-dots" class="first-run-guide-dots" aria-hidden="true"></div>
+          <div class="first-run-guide-actions">
+            <button id="first-run-guide-prev" class="btn-secondary" type="button">上一张</button>
+            <button id="first-run-guide-next" class="btn-primary" type="button">下一张</button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+  </body>
+</html>

@@ -5,6 +5,7 @@ import { openCardPreview } from "./engine-card-preview.ts";
 
 const esc = (text: string) => text.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 const errorText = (e: unknown) => e instanceof Error ? e.message : String(e);
+
 interface Runtime {
   record: CardSession; owner: CardConversationOwner; baseline: CardCurrent | null;
   driver: string | null; request: string | null; mode: "chat" | "draft"; seq: number;
@@ -14,9 +15,29 @@ interface Runtime {
   trial?: { request: string; question: string; text: string; seq: number; cancelRequested: boolean };
   needsReload?: boolean;
 }
+
+/** Formats turn text: hides raw draft marker blocks and collapses system opening boilerplate visually while keeping textContent intact. */
+function renderTurnContent(turn: { role: "user" | "assistant"; text: string; kind?: string | null }): string {
+  const raw = turn.text || "";
+  if (turn.role === "user" && raw.startsWith("【卡片现状】")) {
+    const reqMatch = raw.match(/用户需求：([^\n]*)/);
+    const userNeed = reqMatch?.[1]?.trim() || "开始调整这张卡";
+    return `<p class="engine-turn-need">${esc(userNeed)}</p><details class="engine-opening-meta"><summary>已带入本卡原文与类别规则</summary><p class="engine-original">${esc(raw)}</p></details>`;
+  }
+  if (turn.role === "assistant" && raw.includes("【卡草稿开始】") && raw.includes("【卡草稿结束】")) {
+    const [before, rest] = raw.split("【卡草稿开始】");
+    const [inside, after] = (rest || "").split("【卡草稿结束】");
+    const prose = `${before || ""}\n${after || ""}`.trim();
+    const note = prose ? `<p class="engine-original">${esc(prose)}</p>` : `<p class="engine-draft-synced-note">已把起草内容同步至左侧稿纸，可直接点左侧文字微调或点左下角试问。</p>`;
+    return `${note}<details class="engine-raw-draft-block"><summary>已同步至左侧卡片稿纸</summary><p class="engine-original">【卡草稿开始】${esc(inside || "")}【卡草稿结束】</p></details>`;
+  }
+  return `<p class="engine-original">${esc(raw)}</p>`;
+}
+
 export function setupCardConversations(services: {
   call?: InvokeFn; listen?: ListenFn;
   trialFocus?: () => TrialFocus | null;
+  trialFocusTitle?: () => string | null;
   dialog: (title: string, body: string) => HTMLDialogElement;
   confirm: (text: string) => Promise<boolean>;
   library: () => EngineLibrary | null;
@@ -29,6 +50,7 @@ export function setupCardConversations(services: {
   let subscriptions: Promise<unknown> | null = null;
   let driverEpoch = 0;
   let lostSubscription: Promise<unknown> | null = null;
+
   function subscribeLost(): Promise<unknown> {
     return lostSubscription ??= listen<null>('ai-driver-lost', () => {
       driverEpoch++;
@@ -37,7 +59,6 @@ export function setupCardConversations(services: {
         r.driver = null; r.request = null;
         if (!affected) continue;
         r.record.turns.forEach(t => { if (t.status === 'pending') t.status = 'failed'; });
-        // Trial archives belong to the backend; discard the routing identity, then reload.
         if (r.trial) { r.trial = undefined; r.needsReload = true; }
         r.busy = false; r.cancelled = false;
         r.error = 'AI 连接已中断，已保留输入、候选和现有内容。下次发送时重新连接，不会自动重发。';
@@ -47,12 +68,59 @@ export function setupCardConversations(services: {
       }
     }).catch(e => { lostSubscription = null; throw e; });
   }
+
+  function renderManuscriptSheet(r: Runtime): string {
+    const activeDoc = services.trialFocusTitle?.() ?? (services.trialFocus?.() ? "当前关注文档" : null);
+    const source = r.draft ?? (r.baseline ? {
+      slot_type: r.baseline.slot_type,
+      name: r.baseline.name,
+      body: r.baseline.body,
+      use_when: r.baseline.use_when ?? "",
+      avoid_when: r.baseline.avoid_when ?? "",
+    } : null);
+    const isReq = r.record.slot_type === "requirement";
+    const statusHtml = r.draft
+      ? `<span class="engine-studio-status"><span class="ns-dot ns-dot-amber-glow"></span>草稿未保存</span>`
+      : `<span class="engine-studio-status">${r.baseline ? "当前已保存原文" : "尚无草稿（在右侧聊天后点起草）"}</span>`;
+    const typeDot = isReq ? "ns-dot-green" : "ns-dot-blue";
+    const typeLabel = isReq ? "做法卡" : "说法卡";
+    return `
+      <div class="engine-studio-left-top">
+        <span class="engine-type-pill"><span class="ns-dot ${typeDot}"></span>${typeLabel}</span>
+        ${statusHtml}
+      </div>
+      <div class="engine-studio-sheet">
+        <h3 class="engine-studio-card-title">${esc(source?.name || (r.record.card_id ? "未命名卡片" : `新建${typeLabel}`))}</h3>
+        ${isReq ? `
+          <div class="engine-when-box">
+            <div class="engine-when-col">
+              <small><span class="ns-dot ns-dot-green"></span>何时用</small>
+              <p class="engine-original">${esc(source?.use_when || "（待起草适用情形）")}</p>
+            </div>
+            <div class="engine-when-col">
+              <small><span class="ns-dot ns-dot-amber"></span>何时不用</small>
+              <p class="engine-original">${esc(source?.avoid_when || "（待起草不适用情形）")}</p>
+            </div>
+          </div>
+        ` : ""}
+        <div class="engine-studio-prose">
+          <p class="engine-original">${esc(source?.body || "在右侧告诉提示词助手你的想法，点击「根据对话起草」后，草稿会实时呈现在这张稿纸上。")}</p>
+        </div>
+      </div>
+      <div class="engine-studio-left-foot">
+        <span class="engine-trial-focus-hint">${activeDoc ? `试问文档：${esc(activeDoc)}` : "未打开试问关注文档"}</span>
+      </div>
+    `;
+  }
+
   function paint(r: Runtime): void {
     if (visible?.runtime !== r || !visible.dialog.isConnected) return;
     const host = visible.dialog.querySelector('.engine-dialog-body')!;
+    const manuscript = host.querySelector('[data-studio-manuscript]');
+    if (manuscript) manuscript.innerHTML = renderManuscriptSheet(r);
     // Keep the composer node stable while streaming so typing/focus is never lost.
-    host.querySelector('[data-turns]')!.innerHTML = r.record.turns.map(t => `<article><strong>${t.role === "user" ? "你" : t.kind === "trial" ? "AI" : "提示词助手"}${t.kind === "trial" ? " · 试问" : ""}</strong><p class="engine-original">${esc(t.text)}</p><small>${({ pending: "生成中…", failed: "未完成", cancelled: "已取消", success: "" })[t.status]}</small></article>`).join("") || '<p>说说你希望这张卡怎样帮助你。</p>';
-    if (r.trial) host.querySelector('[data-turns]')!.insertAdjacentHTML('beforeend', `<article><strong>试问 · 生成中</strong><p class="engine-original">${esc(r.trial.question)}</p><p class="engine-original">${esc(r.trial.text)}</p></article>`);
+    host.querySelector('[data-turns]')!.innerHTML = r.record.turns.map(t => `<article class="engine-turn engine-turn-${t.role}"><strong>${t.role === "user" ? "你" : t.kind === "trial" ? "AI" : "提示词助手"}${t.kind === "trial" ? " · 试问" : ""}</strong>${renderTurnContent(t)}<small>${({ pending: "生成中…", failed: "未完成", cancelled: "已取消", success: "" })[t.status]}</small></article>`).join("") || '<p class="engine-chat-empty">说说你希望这张卡怎样帮助你。</p>';
+    if (r.trial) host.querySelector('[data-turns]')!.insertAdjacentHTML('beforeend', `<article class="engine-turn engine-turn-trial"><strong>试问 · 生成中</strong><p class="engine-original">${esc(r.trial.question)}</p><p class="engine-original">${esc(r.trial.text)}</p></article>`);
     host.querySelector('[data-session-error]')!.textContent = r.error;
     host.querySelector<HTMLButtonElement>('[data-preview]')!.hidden = !r.draft;
     host.querySelectorAll<HTMLButtonElement>('[data-chat], [data-draft], [data-preview]').forEach(b => { b.disabled = r.busy || r.deleted; });
@@ -61,12 +129,14 @@ export function setupCardConversations(services: {
     host.querySelector<HTMLButtonElement>('[data-trial-cancel]')!.hidden = !r.trial;
     host.querySelector<HTMLButtonElement>('[data-trial-cancel]')!.disabled = !!r.trial?.cancelRequested;
   }
+
   async function reloadTrial(r: Runtime): Promise<void> {
     const epoch = driverEpoch;
     const saved = await api.loadConversation(r.owner, r.record.id);
     if (epoch !== driverEpoch) throw new Error('驱动状态已变化，请重试读取');
     r.record.turns = saved.turns; r.needsReload = false;
   }
+
   function persist(r: Runtime): Promise<void> {
     if (r.needsReload) return reloadTrial(r).then(() => persist(r));
     const owner = structuredClone(r.owner), turns = structuredClone(r.record.turns);
@@ -77,6 +147,7 @@ export function setupCardConversations(services: {
     });
     r.queue = job; return job;
   }
+
   async function terminal(r: Runtime, event: CardMessageEvent): Promise<void> {
     const epoch = driverEpoch;
     r.request = null;
@@ -93,6 +164,7 @@ export function setupCardConversations(services: {
     try { await persist(r); } catch (e) { if (epoch === driverEpoch) r.error = `会话保存失败：${errorText(e)}`; }
     finally { if (epoch === driverEpoch) { r.busy = false; paint(r); } }
   }
+
   function subscribe(): Promise<unknown> {
     if (!subscriptions) subscriptions = (async () => {
       await subscribeLost();
@@ -110,6 +182,7 @@ export function setupCardConversations(services: {
     })().catch(e => { subscriptions = null; throw e; });
     return subscriptions;
   }
+
   async function send(r: Runtime, mode: "chat" | "draft"): Promise<void> {
     if (r.busy || r.deleted || (mode === "chat" && !r.input.trim())) return;
     const submitted = r.input;
@@ -125,7 +198,6 @@ export function setupCardConversations(services: {
     try {
       await subscribe();
       if (stale()) return;
-      // Retry any failed archive write before asking the driver to advance again.
       await persist(r);
       if (stale()) return;
       if (r.deleted) { r.busy = false; paint(r); return; }
@@ -134,11 +206,9 @@ export function setupCardConversations(services: {
         if (stale()) return;
         const card = latest.cards.find(c => c.id === r.record.card_id);
         if (!card) throw new Error("卡片已删除，不能继续起草。");
-        // Do not silently bless a candidate using a baseline different from its conversation material.
         if (r.baseline && JSON.stringify(card) !== JSON.stringify(r.baseline)) throw new Error("卡片原文已变化，请重新打开新的修改会话；现有候选保留。");
       }
       if (!r.driver) {
-        // The backend decides whether an opening is needed from replayable chat history.
         const start = await api.start(r.owner, r.record.id, submitted);
         if (stale()) { void api.end(start.session_id).catch(() => {}); return; }
         r.driver = start.session_id;
@@ -153,7 +223,6 @@ export function setupCardConversations(services: {
           if (consumedByOpening && (mode === "chat" || start.opening_error)) { r.busy = false; paint(r); return; }
         }
       }
-      // Finish opening persistence before adding this user turn: replay never duplicates it.
       const text = consumedByOpening ? "" : submitted; clearSubmitted();
       r.record.turns.push({ role: "user", text: text || "根据对话起草", status: "success", kind: "chat" });
       await persist(r);
@@ -166,11 +235,30 @@ export function setupCardConversations(services: {
       catch (e) { if (r.request === request) await terminal(r, { type: "failed", error: errorText(e), session_id: r.driver, request_id: request }); }
     } catch (e) { if (!stale()) { r.error = errorText(e); r.busy = false; paint(r); } }
   }
+
   function show(r: Runtime): void {
     visible?.dialog.close();
-    const d = services.dialog(`${r.record.card_id ? "修改卡片" : "创建卡片"} · ${r.record.slot_type === "posture" ? "说法卡" : "做法卡"}`, '<div data-turns tabindex="0"></div><p data-session-error role="alert"></p><div class="engine-composer"><label>会话<textarea aria-label="会话输入" rows="3"></textarea></label><small>发送只聊天；根据对话起草才产生候选。</small><div><button type="button" data-chat>发送</button><button type="button" data-draft>根据对话起草</button><button type="button" data-cancel>取消生成</button><button type="button" data-preview>核对候选</button></div></div>');
+    const d = services.dialog(
+      `${r.record.card_id ? "助手陪改" : "创建卡片"} · ${r.record.slot_type === "posture" ? "说法卡" : "做法卡"}`,
+      `<div class="engine-studio-grid">
+        <section class="engine-studio-manuscript" data-studio-manuscript aria-label="实时卡片稿纸"></section>
+        <section class="engine-studio-chat" aria-label="提示词助手对话">
+          <div data-turns tabindex="0"></div>
+          <p data-session-error role="alert"></p>
+          <div class="engine-composer">
+            <label class="engine-composer-label"><span class="sr-only">会话</span><textarea aria-label="会话输入" rows="3" placeholder="继续告诉助手怎么改…（普通发送只聊天）"></textarea></label>
+            <div class="engine-composer-actions">
+              <button type="button" data-draft>根据对话起草</button>
+              <button type="button" data-preview class="btn-primary">核对候选</button>
+              <button type="button" data-cancel>取消生成</button>
+              <button type="button" data-chat class="btn-primary">发送</button>
+            </div>
+          </div>
+        </section>
+      </div>`,
+    );
     d.classList.add('engine-conversation'); visible = { runtime: r, dialog: d };
-    d.querySelector('.engine-composer > div')!.insertAdjacentHTML('beforeend', '<button type="button" data-trial>试问</button><button type="button" data-trial-cancel hidden>取消试问</button>');
+    d.querySelector('.engine-composer-actions')!.insertAdjacentHTML('beforeend', '<button type="button" data-trial>试问</button><button type="button" data-trial-cancel hidden>取消试问</button>');
     d.querySelector('[data-trial]')!.addEventListener('click', () => trialForm(r));
     d.querySelector('[data-trial-cancel]')!.addEventListener('click', () => {
       const trial = r.trial; if (!trial || trial.cancelRequested) return;
@@ -191,6 +279,7 @@ export function setupCardConversations(services: {
     d.querySelector('[data-preview]')!.addEventListener('click', () => { void preview(r); });
     paint(r); turns.scrollTop = r.scrollTop || 0; input.focus({ preventScroll: true });
   }
+
   let trialSubscription: Promise<unknown> | null = null;
   function subscribeTrial(): Promise<unknown> {
     return trialSubscription ??= subscribeLost().then(() => listen<CardTrialEvent>('trial-card-message-event', ({ payload }) => {
@@ -201,16 +290,18 @@ export function setupCardConversations(services: {
         return;
       }
       r.trial = undefined;
-      // Backend alone appends the pair. Reload before any subsequent whole-archive save.
       r.needsReload = true;
       const epoch = driverEpoch;
       if (payload.type !== 'done') r.error = payload.error;
       void reloadTrial(r).catch(e => { if (epoch === driverEpoch) r.error = `试问结束，但记录读取失败：${errorText(e)}。再次操作时会重试读取。`; }).finally(() => { if (epoch === driverEpoch) { r.busy = false; paint(r); } });
     })).catch(e => { trialSubscription = null; throw e; });
   }
+
   function trialForm(r: Runtime): void {
     if (r.busy || r.deleted) return;
-    const d = services.dialog('试问 · 先核对问题', '<p>只试这张卡与当前正在写的文档。有候选时优先试候选。问答仅供回看，不进入调整会话的 AI 历史。</p><label>试问问题<textarea data-trial-question rows="4"></textarea></label><p data-trial-error role="alert"></p><button type="button" data-trial-start>开始试问</button>');
+    const focusNow = services.trialFocus?.();
+    const focusHint = focusNow ? "当前已绑定写作页关注文档。" : "当前没有关注文档，请先在写作页打开要试问的文档。";
+    const d = services.dialog('试问 · 先核对问题', `<p>只试这张卡与当前正在写的文档。有候选时优先试候选。问答仅供回看，不进入调整会话的 AI 历史。</p><p class="engine-trial-focus-status">${esc(focusHint)}</p><label>试问问题<textarea data-trial-question rows="4"></textarea></label><p data-trial-error role="alert"></p><button type="button" data-trial-start class="btn-primary">开始试问</button>`);
     const question = d.querySelector<HTMLTextAreaElement>('[data-trial-question]')!;
     const start = d.querySelector<HTMLButtonElement>('[data-trial-start]')!;
     let preparing = false;
@@ -240,31 +331,31 @@ export function setupCardConversations(services: {
     })(); });
     question.focus();
   }
+
   async function preview(r: Runtime): Promise<void> {
     if (!r.draft || r.busy || r.deleted) return;
     r.busy = true; paint(r);
     try {
       await persist(r); const library = await api.read();
       if (r.deleted) { r.busy = false; paint(r); return; }
-      const preview = openCardPreview({ conversationId: r.record.id, draft: r.draft, baseline: r.baseline, library, call: services.call,
-        onEdited() { void persist(r).catch(e => { r.error = `候选保存失败：${errorText(e)}`; paint(r); }); },
+      const previewDialog = openCardPreview({ conversationId: r.record.id, draft: r.draft, baseline: r.baseline, library, call: services.call,
+        onEdited() { paint(r); void persist(r).catch(e => { r.error = `候选保存失败：${errorText(e)}`; paint(r); }); },
         beforeSave: async () => { await persist(r); if (r.deleted) throw new Error("卡片已删除"); },
         onSaved(card) {
           r.owner = { kind: "card", card_id: card.id }; r.record.card_id = card.id; r.baseline = structuredClone(card); r.draft = null;
-          // The creation archive has moved: clear only through its confirmed card owner.
           void persist(r).catch(e => { r.error = `卡片已保存，但会话候选清除失败：${errorText(e)}`; show(r); });
-          // Reopen the driver with the new card material on the next message.
           const driver = r.driver; r.driver = null;
           if (driver) void api.end(driver).catch(e => { r.error = errorText(e); paint(r); });
           if (visible?.runtime === r) visible.dialog.close();
           void services.saved(card).catch(e => { r.error = errorText(e); paint(r); });
         } });
-      preview.addEventListener('close', () => {
+      previewDialog.addEventListener('close', () => {
         r.busy = false; paint(r);
         if (visible?.runtime === r && visible.dialog.open && r.draft) visible.dialog.querySelector<HTMLButtonElement>('[data-preview]')?.focus({ preventScroll: true });
       });
     } catch (e) { r.error = errorText(e); r.busy = false; paint(r); }
   }
+
   function remember(record: CardSession): Runtime {
     const prior = sessions.get(record.id); if (prior) return prior;
     const interrupted = record.turns.some(t => t.status === "pending");
@@ -275,10 +366,12 @@ export function setupCardConversations(services: {
     if (record.candidate) r.draft = structuredClone(record.candidate.draft);
     sessions.set(record.id, r); return r;
   }
+
   async function create(slot: CardCurrent["slot_type"], card?: CardCurrent): Promise<void> {
     const record = card ? await api.createConversation(card.id, `修改${card.name}`) : await api.begin(slot, `创建${slot === "posture" ? "说法卡" : "做法卡"}`);
     show(remember(record));
   }
+
   async function browse(owner: CardConversationOwner): Promise<void> {
     const d = services.dialog(owner.kind === "pending" ? "尚未保存的创建会话" : "卡片会话", '<p>正在读取…</p>');
     try {
@@ -304,5 +397,6 @@ export function setupCardConversations(services: {
       }
     } catch (e) { if (d.isConnected) d.querySelector('.engine-dialog-body')!.textContent = errorText(e); }
   }
+
   return { create, browse };
 }

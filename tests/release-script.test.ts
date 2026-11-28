@@ -879,6 +879,21 @@ test("发布阶段一条命令：draft 上传全套并逐项核验后转正式�
   assert.ok(io.copies.some((copyEntry) => copyEntry.to.endsWith("NextStory-setup.msi")));
 });
 
+test("normalizePublishedAssetUrl rewrites GitHub draft untagged URL to published tag URL", async () => {
+  const { normalizePublishedAssetUrl } = await import("../scripts/release.mjs");
+  assert.strictEqual(
+    normalizePublishedAssetUrl(
+      "https://github.com/irisnb/next-story/releases/download/untagged-44836e11d7c21d955659/Next.Story_0.3.1_x64-setup.exe",
+      "v0.3.1",
+    ),
+    "https://github.com/irisnb/next-story/releases/download/v0.3.1/Next.Story_0.3.1_x64-setup.exe",
+  );
+  assert.strictEqual(
+    normalizePublishedAssetUrl(AUTHORITATIVE_URL, "v0.2.0"),
+    AUTHORITATIVE_URL,
+  );
+});
+
 test("发布阶段：更新说明同文两处（latest.json 与 Release 正文一致）", async () => {
   const { io, deps } = publishDeps((fakeIo) => [
     { match: ["gh", "release", "view"], result: failed("release not found: v0.2.0\n") },

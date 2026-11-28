@@ -169,6 +169,12 @@ export function validateReleaseNotes(notes) {
   return { ok: true, lines };
 }
 
+/** 把草稿期 GitHub 返回的临时 untagged-<hash> 下载直链规范化为转正后的正式标签直链。 */
+export function normalizePublishedAssetUrl(url, tag) {
+  if (typeof url !== 'string' || url === '') return null;
+  return url.replace(/\/releases\/download\/untagged-[^/]+\//, `/releases/download/${tag}/`);
+}
+
 /** 生成 latest.json（Tauri v2 更新清单）。signature 取 .sig 内容原文（trim）；pub_date 为 RFC 3339。 */
 export function buildLatestJson({ version, notes, signature, url, pubDate = new Date() }) {
   if (parseSemver(typeof version === 'string' ? version : '') === null) {
@@ -910,7 +916,7 @@ export async function runPublish(deps = {}) {
       fail('逐项核验', `draft 附件不齐（缺：${missingAssets.join('、')}；实有：${assetNames.join('、') || '无'}）`, 'draft 已保留；直接重跑 --publish 复用 draft 并覆盖上传附件。');
     }
     const setupAsset = assets.find((asset) => asset.name === toRemoteAssetName(setupExe));
-    const authoritativeUrl = typeof setupAsset?.browser_download_url === 'string' ? setupAsset.browser_download_url : null;
+    const authoritativeUrl = normalizePublishedAssetUrl(setupAsset?.browser_download_url, tag);
     if (authoritativeUrl === null || authoritativeUrl === '') {
       fail('逐项核验', `draft 中 ${setupExe} 缺少下载直链。`);
     }
